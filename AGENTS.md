@@ -82,6 +82,8 @@ npm run verify
 
 It runs the type check, the lint, the tests with coverage, and the build. It must pass locally before you push, and CI runs it on every pull request. A pull request with a red `verify` isn't reviewed.
 
+**CI finishes in under 10 minutes.** Each job has a 10-minute limit, and CI runs `verify` on Linux and Windows side by side. A change that would push it past the limit is made smaller or faster, not given more time.
+
 ## Security
 
 The repository is public. The messages it carries are not, and never come here.
