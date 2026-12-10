@@ -10,7 +10,7 @@ import type { Agent } from "./parse-address-book.js";
  */
 export async function addAgent(store: MessageStore, agent: Agent): Promise<void> {
   checkAgentName(agent.name);
-  if (agent.role.includes("\n")) {
+  if (/[\r\n]/.test(agent.role)) {
     throw new Error("A role is one line.");
   }
   await store.addAgent(agent);

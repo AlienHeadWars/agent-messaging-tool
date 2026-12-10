@@ -1,3 +1,4 @@
+import { checkAgentName } from "./check-agent-name.js";
 import type { Inbox } from "./inbox.js";
 import type { MessageStore } from "./message-store.js";
 import { readMessages } from "./read-messages.js";
@@ -9,6 +10,7 @@ import { readMessages } from "./read-messages.js";
  * @returns The unread messages, oldest first, and any file the store passed over.
  */
 export async function unreadMessages(store: MessageStore, receiver: string): Promise<Inbox> {
+  checkAgentName(receiver);
   const inbox = await readMessages(store, receiver);
   const seen = new Set(await store.seen(receiver));
   return { ...inbox, messages: inbox.messages.filter((message) => !seen.has(message.id)) };

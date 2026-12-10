@@ -189,6 +189,7 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
 
       await expect(addAgent(cleo, { name: "Eve", role: "Tests" })).rejects.toThrow('"Eve" is not an agent name');
       await expect(addAgent(cleo, { name: "eve", role: "Tests\nand more" })).rejects.toThrow("A role is one line.");
+      await expect(addAgent(cleo, { name: "eve", role: "Tests\r" })).rejects.toThrow("A role is one line.");
       expect(await (await store.session()).addressBook()).toEqual(office);
     });
 
@@ -237,6 +238,15 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
 
       await expect(readMessage(bob, "bob", sent.id)).rejects.toThrow(`No message ${sent.id} for bob.`);
       expect((await unreadMessages(await store.session(), "cleo")).messages).toEqual([sent]);
+    });
+
+    it("refuses a reader's name that isn't an agent name, before it touches the store", async () => {
+      const store = await makeStore(office);
+      const reader = await store.session();
+      expect((await readMessages(reader, "bob")).messages).toEqual([]);
+
+      await expect(unreadMessages(reader, "bob/ops")).rejects.toThrow('"bob/ops" is not an agent name');
+      await expect(readMessage(reader, "bob ops", "20261210T093000Z-ada-hi")).rejects.toThrow('"bob ops" is not an agent name');
     });
   });
 }
