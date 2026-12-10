@@ -1,5 +1,5 @@
 import type { Git } from "./git.js";
-import type { Message } from "./message.js";
+import type { Message } from "@agent-messaging-tool/core";
 import { readTree } from "./read-tree.js";
 import { runGit } from "./run-git.js";
 import { storeRef } from "./store-ref.js";

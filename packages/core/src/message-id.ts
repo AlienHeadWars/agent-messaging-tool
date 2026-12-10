@@ -21,3 +21,13 @@ function slugOf(subject: string): string {
     .replaceAll(/^-+|-+$/g, "");
   return slug === "" ? "message" : slug;
 }
+
+/**
+ * Reads the UTC day a message was sent on from its ID, so every store files a message
+ * under the same day its ID names.
+ * @param id An ID made by `makeMessageId`.
+ * @returns The day, as `yyyy-mm-dd`.
+ */
+export function messageDay(id: string): string {
+  return `${id.slice(0, 4)}-${id.slice(4, 6)}-${id.slice(6, 8)}`;
+}

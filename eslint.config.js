@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint";
 const bareBuiltins = builtinModules.filter((name) => !name.startsWith("node:") && !name.startsWith("_"));
 
 export default tseslint.config(
-  { ignores: ["dist/", "coverage/", "node_modules/"] },
+  { ignores: ["**/dist/", "**/coverage/", "**/node_modules/"] },
   {
     // AGENTS.md forbids eslint-disable in any form, so inline config is switched off rather than policed.
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
@@ -49,7 +49,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["test/**/*.ts"],
+    files: ["**/test/**/*.ts"],
     rules: {
       "max-lines-per-function": "off",
       "max-lines": "off",
