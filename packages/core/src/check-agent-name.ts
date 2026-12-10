@@ -9,6 +9,7 @@ const AGENT_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  */
 export function checkAgentName(name: string): void {
   if (!AGENT_NAME.test(name)) {
-    throw new Error(`"${name}" is not an agent name: use lowercase letters, digits and single hyphens.`);
+    // Quoted as JSON, so a line break or control code in a hand-edited name can't break the line it's reported on.
+    throw new Error(`${JSON.stringify(name)} is not an agent name: use lowercase letters, digits and single hyphens.`);
   }
 }

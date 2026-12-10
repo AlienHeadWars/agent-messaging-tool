@@ -1,6 +1,6 @@
 import type { Inbox } from "./inbox.js";
 import type { Message } from "./message.js";
-import type { Agent } from "./parse-address-book.js";
+import type { AddressBook, Agent } from "./parse-address-book.js";
 
 /**
  * Where messages are kept. `core` speaks only to this interface, so nothing outside a
@@ -23,12 +23,13 @@ export interface MessageStore {
    */
   messagesFor(receiver: string): Promise<Inbox>;
   /**
-   * Reads the address book.
-   * @returns Every agent in it. It throws when the store has no address book.
+   * Reads the address book. An entry that isn't an agent is passed over and named.
+   * @returns Every agent in it, and any entry passed over. It throws when the store has no address book.
    */
-  addressBook(): Promise<Agent[]>;
+  addressBook(): Promise<AddressBook>;
   /**
-   * Adds an agent to the address book, starting one when the store has none.
+   * Adds an agent to the address book, starting one when the store has none. Every other entry
+   * is kept as it is, even one that isn't an agent.
    * @param agent An agent that has passed `addAgent`'s checks.
    * @returns Nothing, once the address book holds it. It throws when the name is already there.
    */

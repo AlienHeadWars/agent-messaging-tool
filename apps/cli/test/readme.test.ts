@@ -127,6 +127,22 @@ describe("the README's walkthrough", () => {
     });
   });
 
+  it("names an address book entry it passed over, after the agents", async () => {
+    const store = await makeStore();
+    const handEdited = [{ name: "ada", role: "Writes the build scripts" }, { name: "Dan", role: "Runs the release" }, { name: "eve" }];
+    await writeFileOnBranch(makeGit(store, "git"), "meta", "agents.json", JSON.stringify(handEdited));
+    const shell = await makeShell({ AMT_STORE: store });
+
+    expect(await shell.amt(["agents"])).toEqual({
+      exitCode: 0,
+      out:
+        "ada: Writes the build scripts\n" +
+        'Passed over entry 2: "Dan" is not an agent name: use lowercase letters, digits and single hyphens.\n' +
+        "Passed over entry 3: This is not an agent: it needs a name and a role.\n",
+      err: "",
+    });
+  });
+
   it("says what's missing when there's no store or no name", async () => {
     const shell = await makeShell({});
 
