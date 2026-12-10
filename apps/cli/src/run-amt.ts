@@ -22,6 +22,11 @@ const OPTIONS = {
   help: { type: "boolean" },
 } as const;
 
+interface CommandLine {
+  readonly help: boolean;
+  readonly request: Request;
+}
+
 /**
  * Runs one `amt` command line.
  * @param args The arguments after `amt`.
@@ -29,18 +34,33 @@ const OPTIONS = {
  * @returns The exit code: 0 when it worked, 1 when it couldn't, 2 when the command line made no sense.
  */
 export async function runAmt(args: readonly string[], context: AmtContext): Promise<number> {
-  const parsed = parseArgs({ args: [...args], options: OPTIONS, allowPositionals: true, strict: false });
-  const [name = ""] = parsed.positionals;
-  if (parsed.values.help === true) {
+  let commandLine: CommandLine;
+  try {
+    commandLine = readCommandLine(args);
+  } catch (error) {
+    context.writeError(`${(error as Error).message}\n\n${USAGE}`);
+    return 2;
+  }
+  if (commandLine.help) {
     context.write(USAGE);
     return 0;
   }
-  const command = commands[name];
+  return runCommand(commandLine.request, context);
+}
+
+// Strict: an option amt doesn't know, or one missing its value, is refused rather than guessed at.
+function readCommandLine(args: readonly string[]): CommandLine {
+  const { values, positionals } = parseArgs({ args: [...args], options: OPTIONS, allowPositionals: true, strict: true });
+  const { help, ...options } = values;
+  return { help: help === true, request: { words: positionals, options } };
+}
+
+async function runCommand(request: Request, context: AmtContext): Promise<number> {
+  const command = commands[request.words[0] ?? ""];
   if (command === undefined) {
     context.writeError(USAGE);
     return 2;
   }
-  const request: Request = { words: parsed.positionals, options: parsed.values as Record<string, string | undefined> };
   try {
     await command(request, context);
     return 0;

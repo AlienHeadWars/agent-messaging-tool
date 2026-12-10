@@ -97,11 +97,11 @@ describe("the README's walkthrough", () => {
     expect(await bob.amt(["inbox"])).toEqual({ exitCode: 0, out: "No unread messages.\n", err: "" });
   });
 
-  it("sends to several agents with a comma-separated --to", async () => {
+  it("sends to several agents with a comma-separated --to, spaces allowed", async () => {
     const store = await storeWithAgents();
     const ada = await makeShell({ AMT_STORE: store, AMT_AS: "ada" });
 
-    expect((await ada.amt(["send", "--to", "bob,ada", "--subject", "All hands"], "Noon.\n")).exitCode).toBe(0);
+    expect((await ada.amt(["send", "--to", "bob, ada", "--subject", "All hands"], "Noon.\n")).exitCode).toBe(0);
 
     expect((await ada.amt(["inbox"])).out).toBe("20261210T093000Z-ada-all-hands  from ada  All hands\n");
     expect((await ada.amt(["inbox", "--as", "bob"])).out).toBe("20261210T093000Z-ada-all-hands  from ada  All hands\n");
@@ -142,12 +142,13 @@ describe("the README's walkthrough", () => {
     const shell = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "ada" });
 
     expect((await shell.amt(["agents", "add"])).err).toBe("Say who to add: amt agents add <name> <role>.\n");
+    expect((await shell.amt(["agents", "add", "eve"])).err).toBe("Say what eve does: amt agents add <name> <role>.\n");
     expect((await shell.amt(["send", "--subject", "Hi"])).err).toBe("Say who it's to: pass --to.\n");
     expect((await shell.amt(["send", "--to", "bob"])).err).toBe("Give it a subject: pass --subject.\n");
     expect((await shell.amt(["read"])).err).toBe("Say which message: amt read <id>.\n");
   });
 
-  it("lists the commands for --help, and for a command it doesn't know", async () => {
+  it("lists the commands for --help, for a command it doesn't know, and for no command", async () => {
     const shell = await makeShell({});
 
     const help = await shell.amt(["--help"]);
@@ -157,6 +158,23 @@ describe("the README's walkthrough", () => {
     const unknown = await shell.amt(["fly"]);
     expect(unknown.exitCode).toBe(2);
     expect(unknown.err).toContain("amt send --to <names> --subject <text>");
+
+    const nothing = await shell.amt([]);
+    expect(nothing.exitCode).toBe(2);
+    expect(nothing.err).toContain("amt send --to <names> --subject <text>");
+  });
+
+  it("refuses an option it doesn't know, or one without its value, with the usage", async () => {
+    const shell = await makeShell({});
+
+    const typo = await shell.amt(["send", "--subjet", "Hi"]);
+    expect(typo.exitCode).toBe(2);
+    expect(typo.err).toContain("Unknown option '--subjet'");
+    expect(typo.err).toContain("amt send --to <names> --subject <text>");
+
+    const bare = await shell.amt(["send", "--to"]);
+    expect(bare.exitCode).toBe(2);
+    expect(bare.err).toContain("Option '--to <value>' argument missing");
   });
 
   it("refuses a send to a name that isn't in the address book, and says why", async () => {

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -15,14 +16,19 @@ describe("the amt command", () => {
     expect(stdout).toContain("amt send --to <names> --subject <text>");
   });
 
-  it("works on a machine where it has never run, making its own folder for store copies", async () => {
-    const machine = await makeTempFolder();
-    const store = join(machine, "agent-store.git");
+  it("works for a user it has never run for, keeping store copies in a folder only they can read", async () => {
+    const home = await makeTempFolder();
+    const store = join(home, "agent-store.git");
     await run("git", ["init", "--bare", "--quiet", store]);
-    const env = { ...process.env, TMPDIR: machine, TEMP: machine, TMP: machine, AMT_STORE: store };
+    const env = { ...process.env, HOME: home, USERPROFILE: home, AMT_STORE: store };
 
     const { stdout } = await run(process.execPath, [bin, "agents", "add", "ada", "Writes the build scripts"], { env });
 
     expect(stdout).toBe("Added ada.\n");
+    const copies = await stat(join(home, ".cache", "agent-messaging-tool"));
+    // Windows has no POSIX modes to check; there the folder sits in the user's own profile.
+    if (process.platform !== "win32") {
+      expect(copies.mode & 0o777).toBe(0o700);
+    }
   });
 });

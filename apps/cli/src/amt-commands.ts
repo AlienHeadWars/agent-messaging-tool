@@ -35,6 +35,7 @@ const agents: Command = async (request, context) => {
   const store = openStore(request, context);
   if (request.words[1] === "add") {
     const name = need(request.words[2], "Say who to add: amt agents add <name> <role>.");
+    need(request.words[3], `Say what ${name} does: amt agents add <name> <role>.`);
     await addAgent(store, { name, role: request.words.slice(3).join(" ") });
     context.write(`Added ${name}.\n`);
     return;
@@ -48,7 +49,9 @@ const send: Command = async (request, context) => {
   const store = openStore(request, context);
   const draft = {
     from: whoAmI(request, context),
-    to: need(request.options["to"], "Say who it's to: pass --to.").split(","),
+    to: need(request.options["to"], "Say who it's to: pass --to.")
+      .split(",")
+      .map((name) => name.trim()),
     subject: need(request.options["subject"], "Give it a subject: pass --subject."),
     body: await context.readInput(),
   };
