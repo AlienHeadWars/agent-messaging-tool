@@ -1,4 +1,4 @@
-import type { PendingCommit } from "./commit-message.js";
+import type { PendingCommit } from "./commit-file.js";
 import type { Copy } from "./copy.js";
 
 /**

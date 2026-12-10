@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Agent } from "../../src/parse-address-book.js";
 import type { MessageStore } from "../../src/message-store.js";
+import { addAgent } from "../../src/add-agent.js";
+import { readMessage } from "../../src/read-message.js";
 import { readMessages } from "../../src/read-messages.js";
+import { unreadMessages } from "../../src/unread-messages.js";
 import { sendMessage } from "../../src/send-message.js";
 import { makeFakeClock } from "../support/fake-clock.js";
 
@@ -154,6 +157,96 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
         "A message with the ID 20261210T093000Z-ada-same is already",
       );
       expect((await readMessages(await store.session(), "bob")).messages).toEqual([first]);
+    });
+
+    it("adds an agent to the address book, starting one when the store has none", async () => {
+      const store = await makeStore(undefined);
+      const ada = await store.session();
+      await expect(ada.addressBook()).rejects.toThrow("The store has no address book");
+
+      await addAgent(ada, { name: "ada", role: "Writes the build scripts" });
+      await addAgent(await store.session(), { name: "bob", role: "Reviews pull requests" });
+
+      expect(await (await store.session()).addressBook()).toEqual([
+        { name: "ada", role: "Writes the build scripts" },
+        { name: "bob", role: "Reviews pull requests" },
+      ]);
+    });
+
+    it("refuses to add an agent whose name is already in the address book, and changes nothing", async () => {
+      const store = await makeStore(office);
+      const cleo = await store.session();
+      expect(await cleo.addressBook()).toEqual(office);
+
+      await expect(addAgent(cleo, { name: "bob", role: "Someone else" })).rejects.toThrow("bob is already in the address book.");
+      expect(await (await store.session()).addressBook()).toEqual(office);
+    });
+
+    it("refuses to add an agent with a name that isn't an agent name, or a role that isn't one line", async () => {
+      const store = await makeStore(office);
+      const cleo = await store.session();
+      expect(await cleo.addressBook()).toEqual(office);
+
+      await expect(addAgent(cleo, { name: "Eve", role: "Tests" })).rejects.toThrow('"Eve" is not an agent name');
+      await expect(addAgent(cleo, { name: "eve", role: "Tests\nand more" })).rejects.toThrow("A role is one line.");
+      await expect(addAgent(cleo, { name: "eve", role: "Tests\r" })).rejects.toThrow("A role is one line.");
+      expect(await (await store.session()).addressBook()).toEqual(office);
+    });
+
+    it("lists a receiver's unread messages, and a message read in one session is read in every session", async () => {
+      const store = await makeStore(office);
+      const bob = await store.session();
+      const clock = makeFakeClock(morning);
+      const first = await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "First", body: "1\n" });
+      clock.set(new Date("2026-12-10T10:00:00Z"));
+      const second = await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Second", body: "2\n" });
+      expect((await unreadMessages(bob, "bob")).messages).toEqual([first, second]);
+
+      expect(await readMessage(bob, "bob", second.id)).toEqual(second);
+
+      expect((await unreadMessages(await store.session(), "bob")).messages).toEqual([first]);
+      expect((await readMessages(await store.session(), "bob")).messages).toEqual([first, second]);
+    });
+
+    it("keeps each agent's read state their own", async () => {
+      const store = await makeStore(office);
+      const sent = await sendMessage({ store: await store.session(), clock: makeFakeClock(morning) }, { from: "ada", to: ["bob", "cleo"], subject: "Hi", body: "" });
+      const bob = await store.session();
+      expect((await unreadMessages(bob, "cleo")).messages).toEqual([sent]);
+
+      await readMessage(bob, "bob", sent.id);
+
+      expect((await unreadMessages(await store.session(), "bob")).messages).toEqual([]);
+      expect((await unreadMessages(await store.session(), "cleo")).messages).toEqual([sent]);
+    });
+
+    it("reads a message a second time without complaint", async () => {
+      const store = await makeStore(office);
+      const sent = await sendMessage({ store: await store.session(), clock: makeFakeClock(morning) }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+      const bob = await store.session();
+      expect(await readMessage(bob, "bob", sent.id)).toEqual(sent);
+
+      expect(await readMessage(await store.session(), "bob", sent.id)).toEqual(sent);
+      expect((await unreadMessages(bob, "bob")).messages).toEqual([]);
+    });
+
+    it("refuses to read a message that isn't addressed to the reader", async () => {
+      const store = await makeStore(office);
+      const sent = await sendMessage({ store: await store.session(), clock: makeFakeClock(morning) }, { from: "ada", to: ["cleo"], subject: "Hi", body: "" });
+      const bob = await store.session();
+      expect((await unreadMessages(bob, "cleo")).messages).toEqual([sent]);
+
+      await expect(readMessage(bob, "bob", sent.id)).rejects.toThrow(`No message ${sent.id} for bob.`);
+      expect((await unreadMessages(await store.session(), "cleo")).messages).toEqual([sent]);
+    });
+
+    it("refuses a reader's name that isn't an agent name, before it touches the store", async () => {
+      const store = await makeStore(office);
+      const reader = await store.session();
+      expect((await readMessages(reader, "bob")).messages).toEqual([]);
+
+      await expect(unreadMessages(reader, "bob/ops")).rejects.toThrow('"bob/ops" is not an agent name');
+      await expect(readMessage(reader, "bob ops", "20261210T093000Z-ada-hi")).rejects.toThrow('"bob ops" is not an agent name');
     });
   });
 }

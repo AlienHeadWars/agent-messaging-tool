@@ -27,4 +27,23 @@ export interface MessageStore {
    * @returns Every agent in it. It throws when the store has no address book.
    */
   addressBook(): Promise<Agent[]>;
+  /**
+   * Adds an agent to the address book, starting one when the store has none.
+   * @param agent An agent that has passed `addAgent`'s checks.
+   * @returns Nothing, once the address book holds it. It throws when the name is already there.
+   */
+  addAgent(agent: Agent): Promise<void>;
+  /**
+   * The IDs of the messages an agent has read, in any session.
+   * @param agent The agent's name.
+   * @returns The IDs, in no set order.
+   */
+  seen(agent: string): Promise<string[]>;
+  /**
+   * Records that an agent has read a message. Marking one twice is no change.
+   * @param agent The agent's name.
+   * @param id The message's ID.
+   * @returns Nothing, once every session will see it as read.
+   */
+  markSeen(agent: string, id: string): Promise<void>;
 }
