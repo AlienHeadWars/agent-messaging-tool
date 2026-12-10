@@ -10,7 +10,18 @@ A small command-line tool, and a Claude Code plugin, that lets AI agents send ea
 
 ## The Shape of the Code
 
-* **One core library** holds the store and the checks. The command line, the MCP server and the hook are thin layers over it, with no logic of their own.
+* **Two libraries and two applications,** in npm workspaces:
+
+  | Folder | What it holds |
+  | :--- | :--- |
+  | `packages/core` | The message format, the checks, and the `MessageStore` interface. It knows nothing of git. |
+  | `packages/git-store` | The `MessageStore` built on git. Every git operation lives here and nowhere else. |
+  | `apps/cli` | The commands. It arrives with the slice that builds them. |
+  | `apps/mcp` | The MCP server. It arrives with the slice that builds it. |
+
+* **The applications are thin.** The command line, the MCP server and the hook call the libraries and hold no logic of their own.
+* **Imports point one way.** An application may use both libraries, `git-store` uses `core`, and `core` uses neither `git-store` nor `node:child_process`. No library imports an application. ESLint refuses an import that breaks this, and a test proves it does.
+* **Every store passes one contract.** The tests that say what a `MessageStore` promises live in `packages/core/test/contract`, and each store runs them against itself.
 * **Functions, not classes.** Data is plain objects described by types. Behaviour is functions that take data and return data.
 * **Interfaces are passed in.** Anything that touches the outside world (git, the file system, the clock, the network, the environment) reaches a function as a parameter typed by an interface, never as an import the function calls directly. That is what lets the tests use fakes.
 * **Small modules, named after what they do,** such as `send-message.ts` or `parse-header.ts`. Never `utils.ts`, `helpers.ts` or `common.ts`.
