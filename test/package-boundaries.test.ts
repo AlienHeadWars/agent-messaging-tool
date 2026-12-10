@@ -50,6 +50,25 @@ describe("the package boundaries", () => {
     }
   });
 
+  it("stops either library reaching a built-in through process.getBuiltinModule, however it's written", async () => {
+    const ways = [
+      'const programs = process.getBuiltinModule("node:child_process");',
+      'const programs = globalThis.process["getBuiltinModule"]("node:child_process");',
+      'const { getBuiltinModule } = process;',
+    ];
+    for (const library of ["core", "git-store"]) {
+      for (const way of ways) {
+        expect(await refusals(`packages/${library}/src/probe.ts`, way), way).not.toEqual([]);
+      }
+    }
+  });
+
+  it("still refuses forEach in either library, alongside the boundary rules", async () => {
+    for (const library of ["core", "git-store"]) {
+      expect(await refusals(`packages/${library}/src/probe.ts`, "[1, 2].forEach(String);")).toEqual(["Use for ... of, not forEach."]);
+    }
+  });
+
   it("lets git-store use core and run git", async () => {
     const file = "packages/git-store/src/probe.ts";
     expect(await refusals(file, 'import { x } from "@agent-messaging-tool/core";\nimport { execFile } from "node:child_process";')).toEqual([]);

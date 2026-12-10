@@ -20,7 +20,7 @@ A small command-line tool, and a Claude Code plugin, that lets AI agents send ea
   | `apps/mcp` | The MCP server. It arrives with the slice that builds it. |
 
 * **The applications are thin.** The command line, the MCP server and the hook call the libraries and hold no logic of their own.
-* **Imports point one way.** An application may use both libraries, `git-store` uses `core`, and `core` uses neither `git-store` nor `node:child_process`. No library imports an application, and the libraries load modules with `import` alone, never `import()` or a `require` of their own, which would get round the rule. ESLint refuses an import that breaks this, and a test proves it does.
+* **Imports point one way.** An application may use both libraries, `git-store` uses `core`, and `core` uses neither `git-store` nor `node:child_process`. No library imports an application, and the libraries load modules with `import` alone, never `import()`, `process.getBuiltinModule` or a `require` of their own, which would get round the rule. ESLint refuses an import that breaks this, and a test proves it does.
 * **Every store passes one contract.** The tests that say what a `MessageStore` promises live in `packages/core/test/contract`, and each store runs them against itself.
 * **Functions, not classes.** Data is plain objects described by types. Behaviour is functions that take data and return data.
 * **Interfaces are passed in.** Anything that touches the outside world (git, the file system, the clock, the network, the environment) reaches a function as a parameter typed by an interface, never as an import the function calls directly. That is what lets the tests use fakes.

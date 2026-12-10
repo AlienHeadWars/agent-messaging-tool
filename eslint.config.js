@@ -11,11 +11,17 @@ const builtinPaths = bareBuiltins.map((name) => ({ name, message: `Import it as 
 // The package boundaries. A later block's rule options replace an earlier block's, so each
 // block repeats the earlier options alongside its own.
 const libraryMayNotImportApps = { group: ["@agent-messaging-tool/cli", "@agent-messaging-tool/mcp", "**/apps/**"], message: "A library never imports an application." };
-// A module loaded while the code runs, or through a require of its own, gets round every
-// import rule, so the libraries do neither.
+// A module loaded while the code runs, through a require of its own or through
+// process.getBuiltinModule gets round every import rule, so the libraries do none of these.
+// The lint guards against slips; it is not a sandbox, and eval or a re-export can still get round it.
 const libraryMayNotRequire = { group: ["node:module"], message: "A library loads modules with import alone, so the boundaries hold." };
 const noForEach = { selector: "CallExpression[callee.property.name='forEach']", message: "Use for ... of, not forEach." };
 const noDynamicImport = { selector: "ImportExpression", message: "A library loads modules with import alone, so the boundaries hold." };
+// Matched by name, not as a member of process, so a destructured or bracketed use is caught too.
+const noGetBuiltinModule = {
+  selector: ":matches(Identifier[name='getBuiltinModule'], Literal[value='getBuiltinModule'])",
+  message: "A library loads modules with import alone, so the boundaries hold.",
+};
 const coreMayNotImportGit = [
   { group: ["@agent-messaging-tool/git-store", "**/git-store/**"], message: "core knows nothing of any store's implementation." },
   { group: ["node:child_process", "child_process"], message: "core runs no programs: that belongs to a store's package." },
@@ -60,7 +66,7 @@ export default tseslint.config(
     files: ["packages/*/src/**/*.ts"],
     rules: {
       "no-restricted-imports": ["error", { paths: builtinPaths, patterns: [libraryMayNotImportApps, libraryMayNotRequire] }],
-      "no-restricted-syntax": ["error", noForEach, noDynamicImport],
+      "no-restricted-syntax": ["error", noForEach, noDynamicImport, noGetBuiltinModule],
     },
   },
   {
