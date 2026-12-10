@@ -9,8 +9,13 @@ const bareBuiltins = builtinModules.filter((name) => !name.startsWith("node:") &
 const builtinPaths = bareBuiltins.map((name) => ({ name, message: `Import it as "node:${name}".` }));
 
 // The package boundaries. A later block's rule options replace an earlier block's, so each
-// block repeats the built-in paths alongside its own.
+// block repeats the earlier options alongside its own.
 const libraryMayNotImportApps = { group: ["@agent-messaging-tool/cli", "@agent-messaging-tool/mcp", "**/apps/**"], message: "A library never imports an application." };
+// A module loaded while the code runs, or through a require of its own, gets round every
+// import rule, so the libraries do neither.
+const libraryMayNotRequire = { group: ["node:module"], message: "A library loads modules with import alone, so the boundaries hold." };
+const noForEach = { selector: "CallExpression[callee.property.name='forEach']", message: "Use for ... of, not forEach." };
+const noDynamicImport = { selector: "ImportExpression", message: "A library loads modules with import alone, so the boundaries hold." };
 const coreMayNotImportGit = [
   { group: ["@agent-messaging-tool/git-store", "**/git-store/**"], message: "core knows nothing of any store's implementation." },
   { group: ["node:child_process", "child_process"], message: "core runs no programs: that belongs to a store's package." },
@@ -39,10 +44,7 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-floating-promises": "error",
       "id-length": ["error", { min: 2, exceptions: ["i"], properties: "never" }],
-      "no-restricted-syntax": [
-        "error",
-        { selector: "CallExpression[callee.property.name='forEach']", message: "Use for ... of, not forEach." },
-      ],
+      "no-restricted-syntax": ["error", noForEach],
       "no-restricted-imports": ["error", { paths: builtinPaths }],
       "jsdoc/require-jsdoc": [
         "error",
@@ -56,12 +58,15 @@ export default tseslint.config(
   },
   {
     files: ["packages/*/src/**/*.ts"],
-    rules: { "no-restricted-imports": ["error", { paths: builtinPaths, patterns: [libraryMayNotImportApps] }] },
+    rules: {
+      "no-restricted-imports": ["error", { paths: builtinPaths, patterns: [libraryMayNotImportApps, libraryMayNotRequire] }],
+      "no-restricted-syntax": ["error", noForEach, noDynamicImport],
+    },
   },
   {
     files: ["packages/core/src/**/*.ts"],
     rules: {
-      "no-restricted-imports": ["error", { paths: builtinPaths, patterns: [libraryMayNotImportApps, ...coreMayNotImportGit] }],
+      "no-restricted-imports": ["error", { paths: builtinPaths, patterns: [libraryMayNotImportApps, libraryMayNotRequire, ...coreMayNotImportGit] }],
     },
   },
   {
