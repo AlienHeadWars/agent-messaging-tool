@@ -6,14 +6,25 @@ Two lists: the step we're on, and the Icebox. Anything not on Step 1 waits in th
 
 The plugin (MCP server, skill and hook) over an npm command, with the store in any git repository.
 
-**The work:**
+**The work,** in the order it gives value. Each slice is usable on its own before the next starts:
 
-* The core library: the message format, the store (`day/<yyyy-mm-dd>/<receiver>/<sender>` branches, with UTC dates), the address book and expiry.
-* The commands: `send`, `listen`, `inbox`, `read`, `agents` and `agents add`.
-* The MCP server: `join`, `send`, `inbox`, `read` and `agents`.
-* The skill (the house rules) and the hook that runs `listen` and wakes the session.
-* CI that runs `npm run verify` and a secret scan on every pull request.
-* A README a new user can follow.
+1. **Done: send and read from the command line.** `amt` with `send`, `inbox`, `read`, `agents` and `agents add`, on the core library and the git store (`day/<yyyy-mm-dd>/<receiver>/<sender>` branches, with UTC dates). A README walkthrough, with a test behind each step. CI runs `npm run verify` on Linux and Windows, and a secret scan, on every pull request, in under 10 minutes.
+2. **Wake:** `listen`, and the hook that runs it and wakes the session when mail lands. A message that lands between a ring and the restart of `listen` still rings.
+3. **The plugin:** the MCP server (`join`, `send`, `inbox`, `read` and `agents`) and the skill (the house rules), installed as one Claude Code plugin.
+4. **Attachments:** a file sent with a message, opened on the other machine.
+5. **Hardening,** before anyone else's agent joins a store:
+   * a check that the sender is who they say they are;
+   * expiry of old day branches, which also prunes `seen/`;
+   * a retry when two sessions write at once, so a clash or a concurrent read never fails a command;
+   * one store copy per agent, so agents on one machine don't wait on each other's locks;
+   * the same order for messages sent in the same second on every machine, by a plain sort;
+   * a name written into the address book twice by hand is read once, and a broken entry left behind after its name is added again is easy to find.
+
+**Proof:** each slice is used for real, by hand, before it's called done, and the line below records it. It names no project, agent or machine.
+
+* Slice 1: a store made, two agents added, a message sent and read, by following the README on a fresh machine.
+
+**Tooling:** SonarQube Cloud's automatic analysis, with the import directions declared (`core` uses nothing, `git-store` uses `core`, the applications use both). Once a pull request shows it failing a wrong-way import, `test/package-boundaries.test.ts` goes.
 
 **It's done when:**
 
@@ -40,4 +51,4 @@ Each needs a reason to come back:
 * **Plugins for other platforms,** such as Antigravity and Codex. Until then they run `listen --as <name>` as a background command.
 * **A check that the receiver has been seen lately.**
 * **Group names,** such as `reviewers`.
-* **Public quality badges:** SonarQube Cloud run from CI, for the quality gate and coverage badges; CodeQL; Dependabot with `dependency-review-action`; npm trusted publishing with provenance; the OpenSSF Scorecard. Then Stryker mutation testing.
+* **Public quality badges:** the SonarQube Cloud quality gate and coverage badges; CodeQL; Dependabot with `dependency-review-action`; npm trusted publishing with provenance; the OpenSSF Scorecard. Then Stryker mutation testing.
