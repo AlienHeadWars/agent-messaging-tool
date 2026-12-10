@@ -1,4 +1,5 @@
 import { checkAgentName } from "./check-agent-name.js";
+import { checkRole } from "./check-role.js";
 import type { MessageStore } from "./message-store.js";
 import type { Agent } from "./parse-address-book.js";
 
@@ -10,8 +11,6 @@ import type { Agent } from "./parse-address-book.js";
  */
 export async function addAgent(store: MessageStore, agent: Agent): Promise<void> {
   checkAgentName(agent.name);
-  if (/[\r\n]/.test(agent.role)) {
-    throw new Error("A role is one line.");
-  }
+  checkRole(agent.role);
   await store.addAgent(agent);
 }
