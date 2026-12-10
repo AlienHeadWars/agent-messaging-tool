@@ -2,14 +2,17 @@ import { describe, expect, it } from "vitest";
 import * as library from "../src/index.js";
 
 describe("core's entry point", () => {
-  it("offers sending and reading, and the format and address book a store needs", () => {
+  it("offers sending, reading, read state and adding agents, and the format and address book a store needs", () => {
     expect(Object.keys(library).sort()).toEqual([
+      "addAgent",
       "formatMessage",
       "messageDay",
       "parseAddressBook",
       "parseMessage",
+      "readMessage",
       "readMessages",
       "sendMessage",
+      "unreadMessages",
     ]);
   });
 });

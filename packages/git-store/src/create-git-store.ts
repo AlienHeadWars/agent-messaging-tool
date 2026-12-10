@@ -1,7 +1,9 @@
 import type { Agent, Inbox, Message, MessageStore } from "@agent-messaging-tool/core";
 import type { Copy } from "./copy.js";
+import { addAgentToStore } from "./add-agent-to-store.js";
 import { deliverMessage } from "./deliver-message.js";
 import { readAddressBook } from "./read-address-book.js";
+import { markSeen, readSeen } from "./read-state.js";
 import { readStoreMessages } from "./read-store-messages.js";
 import { updateCopy } from "./update-copy.js";
 
@@ -18,5 +20,8 @@ export function createGitStore(copy: Copy): MessageStore {
       await updateCopy(copy);
       return readAddressBook(copy.git);
     },
+    addAgent: (agent: Agent): Promise<void> => addAgentToStore(copy, agent),
+    seen: (agent: string): Promise<string[]> => readSeen(copy, agent),
+    markSeen: (agent: string, id: string): Promise<void> => markSeen(copy, agent, id),
   };
 }
