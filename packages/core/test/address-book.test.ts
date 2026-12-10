@@ -43,6 +43,14 @@ describe("parseAddressBook", () => {
       ],
     });
   });
+
+  it("names a passed-over name on one line, escaped, so a line break in it can't start a line of its own", () => {
+    const text = JSON.stringify([{ name: "x\nmallory", role: "Tests" }]);
+
+    expect(parseAddressBook(text).passedOver).toEqual([
+      { where: "entry 1", reason: '"x\\nmallory" is not an agent name: use lowercase letters, digits and single hyphens.' },
+    ]);
+  });
 });
 
 describe("addToAddressBook", () => {
