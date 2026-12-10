@@ -24,7 +24,7 @@ export async function sendMessage(context: SendContext, draft: Draft): Promise<M
   const message: Message = { id: makeMessageId(context.clock.now(), draft.from, draft.subject), ...draft };
   // Checked before the store is asked anything, so a bad message never touches it.
   checkMessage(message);
-  checkReceivers(await context.store.addressBook(), message.to);
+  checkReceivers((await context.store.addressBook()).agents, message.to);
   await context.store.deliver(message);
   return message;
 }

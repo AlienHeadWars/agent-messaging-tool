@@ -1,8 +1,8 @@
-import type { Agent } from "@agent-messaging-tool/core";
+import { addToAddressBook, type Agent } from "@agent-messaging-tool/core";
 import { commitFile, readBranchTip } from "./commit-file.js";
 import type { Copy } from "./copy.js";
 import { pushWithRetry } from "./push-with-retry.js";
-import { readAddressBook } from "./read-address-book.js";
+import { readAddressBookText } from "./read-address-book.js";
 
 /**
  * Adds an agent to `agents.json` on the store's `meta` branch, starting both when there are none.
@@ -15,11 +15,8 @@ export async function addAgentToStore(copy: Copy, agent: Agent): Promise<void> {
     copy,
     async () => {
       const tip = await readBranchTip(copy.git, "meta");
-      const book = tip.commit === "" ? [] : await readAddressBook(copy.git);
-      if (book.some((known) => known.name === agent.name)) {
-        throw new Error(`${agent.name} is already in the address book.`);
-      }
-      return [await commitFile(copy.git, tip, "agents.json", `${JSON.stringify([...book, agent], null, 2)}\n`, agent.name)];
+      const text = tip.commit === "" ? "[]" : await readAddressBookText(copy.git);
+      return [await commitFile(copy.git, tip, "agents.json", addToAddressBook(text, agent), agent.name)];
     },
     "Couldn't add the agent: the store moved under it 3 times running. Nothing was changed.",
   );

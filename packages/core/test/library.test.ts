@@ -5,6 +5,7 @@ describe("core's entry point", () => {
   it("offers sending, reading, read state and adding agents, and the format and address book a store needs", () => {
     expect(Object.keys(library).sort()).toEqual([
       "addAgent",
+      "addToAddressBook",
       "formatMessage",
       "messageDay",
       "parseAddressBook",

@@ -1,6 +1,6 @@
 import { chmod, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { readMessages, sendMessage, type Message } from "@agent-messaging-tool/core";
+import { addAgent, readMessages, sendMessage, type Message } from "@agent-messaging-tool/core";
 import { describe, expect, it } from "vitest";
 import { office } from "../../core/test/contract/message-store-contract.js";
 import { makeFakeClock } from "../../core/test/support/fake-clock.js";
@@ -161,6 +161,23 @@ describe("the git store", () => {
       sendMessage({ store: ada, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob", "cleo"], subject: "Hi", body: "" }),
     ).rejects.toThrow(/git push failed: .*cleo is away/s);
     expect(await storeBranches(store)).toEqual(["meta"]);
+  });
+
+  it("adds an agent without touching the address book's other entries, even ones it can't read", async () => {
+    const handEdited = [
+      { name: "ada", role: "Writes the build scripts", machine: "laptop" },
+      { name: "Dan", role: "Runs the release" },
+      { name: "eve" },
+    ];
+    const store = await makeStore();
+    await writeFileOnBranch(makeGit(store, "git"), "meta", "agents.json", JSON.stringify(handEdited));
+    const cleo = createGitStore(await makeCopy(store));
+    expect((await cleo.addressBook()).passedOver).toHaveLength(2);
+
+    await addAgent(cleo, { name: "bob", role: "Reviews pull requests" });
+
+    const book = await runGit(makeGit(store, "git"), ["show", "meta:agents.json"]);
+    expect(JSON.parse(book)).toEqual([...handEdited, { name: "bob", role: "Reviews pull requests" }]);
   });
 
   it("passes over a branch in the store that isn't a day branch", async () => {

@@ -1,10 +1,11 @@
-export type { Agent } from "./parse-address-book.js";
+export type { AddressBook, Agent } from "./parse-address-book.js";
 export type { Inbox, PassedOver } from "./inbox.js";
 export type { Clock } from "./clock.js";
 export type { Message } from "./message.js";
 export type { MessageStore } from "./message-store.js";
 export type { Draft, SendContext } from "./send-message.js";
 export { addAgent } from "./add-agent.js";
+export { addToAddressBook } from "./add-to-address-book.js";
 export { formatMessage } from "./format-message.js";
 export { messageDay } from "./message-id.js";
 export { parseAddressBook } from "./parse-address-book.js";

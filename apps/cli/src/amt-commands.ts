@@ -40,8 +40,12 @@ const agents: Command = async (request, context) => {
     context.write(`Added ${name}.\n`);
     return;
   }
-  for (const agent of await store.addressBook()) {
+  const book = await store.addressBook();
+  for (const agent of book.agents) {
     context.write(`${agent.name}: ${agent.role}\n`);
+  }
+  for (const skipped of book.passedOver) {
+    context.write(`Passed over ${skipped.where}: ${skipped.reason}\n`);
   }
 };
 

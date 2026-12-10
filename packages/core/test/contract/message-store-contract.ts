@@ -167,7 +167,7 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       await addAgent(ada, { name: "ada", role: "Writes the build scripts" });
       await addAgent(await store.session(), { name: "bob", role: "Reviews pull requests" });
 
-      expect(await (await store.session()).addressBook()).toEqual([
+      expect((await (await store.session()).addressBook()).agents).toEqual([
         { name: "ada", role: "Writes the build scripts" },
         { name: "bob", role: "Reviews pull requests" },
       ]);
@@ -176,21 +176,21 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
     it("refuses to add an agent whose name is already in the address book, and changes nothing", async () => {
       const store = await makeStore(office);
       const cleo = await store.session();
-      expect(await cleo.addressBook()).toEqual(office);
+      expect((await cleo.addressBook()).agents).toEqual(office);
 
       await expect(addAgent(cleo, { name: "bob", role: "Someone else" })).rejects.toThrow("bob is already in the address book.");
-      expect(await (await store.session()).addressBook()).toEqual(office);
+      expect((await (await store.session()).addressBook()).agents).toEqual(office);
     });
 
     it("refuses to add an agent with a name that isn't an agent name, or a role that isn't one line", async () => {
       const store = await makeStore(office);
       const cleo = await store.session();
-      expect(await cleo.addressBook()).toEqual(office);
+      expect((await cleo.addressBook()).agents).toEqual(office);
 
       await expect(addAgent(cleo, { name: "Eve", role: "Tests" })).rejects.toThrow('"Eve" is not an agent name');
       await expect(addAgent(cleo, { name: "eve", role: "Tests\nand more" })).rejects.toThrow("A role is one line.");
       await expect(addAgent(cleo, { name: "eve", role: "Tests\r" })).rejects.toThrow("A role is one line.");
-      expect(await (await store.session()).addressBook()).toEqual(office);
+      expect((await (await store.session()).addressBook()).agents).toEqual(office);
     });
 
     it("lists a receiver's unread messages, and a message read in one session is read in every session", async () => {
