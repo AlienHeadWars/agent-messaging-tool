@@ -5,6 +5,8 @@ import { runGit } from "./run-git.js";
 export interface TreeEntry {
   /** The file's name. */
   readonly name: string;
+  /** What git holds there: `blob` for a file, `tree` for a folder, `commit` for a submodule. */
+  readonly type: string;
   /** The object's ID. */
   readonly object: string;
   /** The whole line, ready to hand back to `git mktree -z`. */
@@ -25,6 +27,7 @@ export async function readTree(git: Git, commit: string): Promise<TreeEntry[]> {
     .map((line) => {
       // Each line is "<mode> <type> <object>\t<name>", and only the name can hold spaces.
       const tab = line.indexOf("\t");
-      return { name: line.slice(tab + 1), object: line.slice(line.lastIndexOf(" ", tab) + 1, tab), line };
+      const objectStart = line.lastIndexOf(" ", tab) + 1;
+      return { name: line.slice(tab + 1), type: line.slice(line.indexOf(" ") + 1, objectStart - 1), object: line.slice(objectStart, tab), line };
     });
 }

@@ -26,6 +26,16 @@ export async function writeFileOnBranch(git: Git, branch: string, fileName: stri
   await runGit(git, ["update-ref", `refs/heads/${branch}`, commit]);
 }
 
+/** Commits a folder holding one file, alone, as the tip of a branch in a bare repository. */
+export async function writeFolderOnBranch(git: Git, branch: string, folder: string, fileName: string, text: string): Promise<void> {
+  const blob = (await runGit(git, ["hash-object", "-w", "--stdin"], text)).trim();
+  const inner = (await runGit(git, ["mktree"], `100644 blob ${blob}\t${fileName}\n`)).trim();
+  const tree = (await runGit(git, ["mktree"], `040000 tree ${inner}\t${folder}\n`)).trim();
+  const identity = ["-c", "user.name=test", "-c", "user.email=test@example.invalid"];
+  const commit = (await runGit(git, [...identity, "commit-tree", "--no-gpg-sign", tree, "-m", folder])).trim();
+  await runGit(git, ["update-ref", `refs/heads/${branch}`, commit]);
+}
+
 /** Makes a session's own copy of a store, in a fresh temporary folder. */
 export async function makeCopy(store: string): Promise<Copy> {
   return { git: makeGit(join(await makeTempFolder(), "copy.git"), "git"), store };

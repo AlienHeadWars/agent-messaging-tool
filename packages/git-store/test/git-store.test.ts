@@ -7,7 +7,7 @@ import { makeFakeClock } from "../../core/test/support/fake-clock.js";
 import { createGitStore } from "../src/create-git-store.js";
 import { makeGit } from "../src/make-git.js";
 import { runGit } from "../src/run-git.js";
-import { beforeEachPush, commitCount, makeCopy, makeStore, storeBranches, writeFileOnBranch } from "./support/stores.js";
+import { beforeEachPush, commitCount, makeCopy, makeStore, storeBranches, writeFileOnBranch, writeFolderOnBranch } from "./support/stores.js";
 
 const morning = new Date("2026-12-10T09:30:00Z");
 
@@ -185,6 +185,20 @@ describe("the git store", () => {
     expect(await readMessages(createGitStore(await makeCopy(store)), "bob")).toEqual({
       messages: [sent],
       passedOver: [{ where: "day/2026-12-10/bob/cleo/notes.md", reason: "This is not a message: no header." }],
+    });
+  });
+
+  it("passes over a folder on a receiver's branch, names it, and still gives the receiver the rest", async () => {
+    const store = await makeStore(office);
+    await writeFolderOnBranch(makeGit(store, "git"), "day/2026-12-10/bob/cleo", "attachments", "note.md", "A note.\n");
+    expect(await storeBranches(store)).toEqual(["day/2026-12-10/bob/cleo", "meta"]);
+    const ada = createGitStore(await makeCopy(store));
+
+    const sent = await sendMessage({ store: ada, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+
+    expect(await readMessages(createGitStore(await makeCopy(store)), "bob")).toEqual({
+      messages: [sent],
+      passedOver: [{ where: "day/2026-12-10/bob/cleo/attachments", reason: "This is not a file." }],
     });
   });
 });
