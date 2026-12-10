@@ -3,12 +3,21 @@
 const AGENT_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
+ * Says whether a name is lowercase letters and digits, with single hyphens between them.
+ * @param name The name.
+ * @returns True when it is an agent name.
+ */
+export function isAgentName(name: string): boolean {
+  return AGENT_NAME.test(name);
+}
+
+/**
  * Throws unless a name is lowercase letters and digits, with single hyphens between them.
  * @param name The name to check.
  * @returns Nothing: it throws when the name isn't an agent name.
  */
 export function checkAgentName(name: string): void {
-  if (!AGENT_NAME.test(name)) {
+  if (!isAgentName(name)) {
     throw new Error(`"${name}" is not an agent name: use lowercase letters, digits and single hyphens.`);
   }
 }

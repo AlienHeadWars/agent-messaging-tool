@@ -1,4 +1,4 @@
-import { checkAgentName } from "./check-agent-name.js";
+import { isAgentName } from "./check-agent-name.js";
 
 /** One agent in the address book. */
 export interface Agent {
@@ -10,7 +10,9 @@ export interface Agent {
 const NOT_A_LIST = "The address book must be a list of agents, each with a name and a role.";
 
 /**
- * Reads the address book, the store's `agents.json`.
+ * Reads the address book, the store's `agents.json`. An entry that isn't an agent is passed
+ * over, so one bad hand edit never stops every send on the store: sending to it is refused
+ * as not in the address book.
  * @param text The file's text.
  * @returns The agents in it.
  */
@@ -19,13 +21,7 @@ export function parseAddressBook(text: string): Agent[] {
   if (!Array.isArray(entries)) {
     throw new Error(NOT_A_LIST);
   }
-  return entries.map((entry: unknown) => {
-    if (!isAgent(entry)) {
-      throw new Error(NOT_A_LIST);
-    }
-    checkAgentName(entry.name);
-    return { name: entry.name, role: entry.role };
-  });
+  return entries.filter(isAgent).map((entry) => ({ name: entry.name, role: entry.role }));
 }
 
 function readJson(text: string): unknown {
@@ -37,10 +33,9 @@ function readJson(text: string): unknown {
 }
 
 function isAgent(entry: unknown): entry is Agent {
-  return (
-    typeof entry === "object" &&
-    entry !== null &&
-    typeof (entry as Record<string, unknown>)["name"] === "string" &&
-    typeof (entry as Record<string, unknown>)["role"] === "string"
-  );
+  if (typeof entry !== "object" || entry === null) {
+    return false;
+  }
+  const { name, role } = entry as Record<string, unknown>;
+  return typeof name === "string" && typeof role === "string" && isAgentName(name);
 }

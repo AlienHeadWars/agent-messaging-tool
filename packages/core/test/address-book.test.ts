@@ -16,17 +16,21 @@ describe("parseAddressBook", () => {
     expect(() => parseAddressBook("{not json")).toThrow("The address book isn't valid JSON");
   });
 
-  it("refuses an address book that isn't a list of names and roles", () => {
-    const refusal = "The address book must be a list of agents, each with a name and a role.";
-    expect(() => parseAddressBook('{"ada": "builder"}')).toThrow(refusal);
-    expect(() => parseAddressBook('[{"name": "ada"}]')).toThrow(refusal);
-    expect(() => parseAddressBook('[{"name": 7, "role": "builder"}]')).toThrow(refusal);
-    expect(() => parseAddressBook('["ada"]')).toThrow(refusal);
-    expect(() => parseAddressBook("[null]")).toThrow(refusal);
+  it("refuses an address book that isn't a list", () => {
+    expect(() => parseAddressBook('{"ada": "builder"}')).toThrow("The address book must be a list of agents, each with a name and a role.");
   });
 
-  it("refuses a name in the address book that isn't an agent name", () => {
-    expect(() => parseAddressBook('[{"name": "Ada", "role": "builder"}]')).toThrow('"Ada" is not an agent name');
+  it("passes over an entry that isn't an agent, so one bad entry never stops the rest", () => {
+    const text = JSON.stringify([
+      { name: "ada" },
+      { name: 7, role: "builder" },
+      "cleo",
+      null,
+      { name: "Dan", role: "Runs the release" },
+      { name: "bob", role: "Reviews pull requests" },
+    ]);
+
+    expect(parseAddressBook(text)).toEqual([{ name: "bob", role: "Reviews pull requests" }]);
   });
 });
 
