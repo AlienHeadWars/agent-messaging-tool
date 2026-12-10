@@ -1,0 +1,189 @@
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { describe, expect, it } from "vitest";
+import { makeFakeClock } from "../../../packages/core/test/support/fake-clock.js";
+import { makeGit } from "../../../packages/git-store/src/make-git.js";
+import { writeFileOnBranch } from "../../../packages/git-store/test/support/stores.js";
+import { makeTempFolder } from "../../../packages/git-store/test/support/temp-folder.js";
+import { runAmt, type AmtContext } from "../src/run-amt.js";
+
+// Each test is one step of the README's walkthrough, so the README stays a promise.
+
+interface Run {
+  readonly exitCode: number;
+  readonly out: string;
+  readonly err: string;
+}
+
+interface Shell {
+  amt(args: readonly string[], input?: string): Promise<Run>;
+}
+
+async function makeShell(env: Record<string, string>): Promise<Shell> {
+  const copies = await makeTempFolder();
+  return {
+    amt: async (args: readonly string[], input = ""): Promise<Run> => {
+      let out = "";
+      let err = "";
+      const context: AmtContext = {
+        env,
+        readInput: (): Promise<string> => Promise.resolve(input),
+        write: (text: string): void => {
+          out += text;
+        },
+        writeError: (text: string): void => {
+          err += text;
+        },
+        clock: makeFakeClock(new Date("2026-12-10T09:30:00Z")),
+        copies,
+      };
+      const exitCode = await runAmt(args, context);
+      return { exitCode, out, err };
+    },
+  };
+}
+
+// README step 1: make a store.
+async function makeStore(): Promise<string> {
+  const store = join(await makeTempFolder(), "agent-store.git");
+  await promisify(execFile)("git", ["init", "--bare", "--quiet", store]);
+  return store;
+}
+
+// README step 3, on a fresh store from steps 1 and 2.
+async function storeWithAgents(): Promise<string> {
+  const store = await makeStore();
+  const shell = await makeShell({ AMT_STORE: store });
+  await shell.amt(["agents", "add", "ada", "Writes the build scripts"]);
+  await shell.amt(["agents", "add", "bob", "Reviews pull requests"]);
+  return store;
+}
+
+describe("the README's walkthrough", () => {
+  it("adds agents to a new store's address book and lists them (step 3)", async () => {
+    const shell = await makeShell({ AMT_STORE: await makeStore() });
+    expect(await shell.amt(["agents"])).toMatchObject({ exitCode: 1, err: expect.stringContaining("no address book") as unknown });
+
+    expect(await shell.amt(["agents", "add", "ada", "Writes the build scripts"])).toEqual({ exitCode: 0, out: "Added ada.\n", err: "" });
+    expect(await shell.amt(["agents", "add", "bob", "Reviews pull requests"])).toEqual({ exitCode: 0, out: "Added bob.\n", err: "" });
+
+    expect(await shell.amt(["agents"])).toEqual({
+      exitCode: 0,
+      out: "ada: Writes the build scripts\nbob: Reviews pull requests\n",
+      err: "",
+    });
+  });
+
+  it("sends a message as ada, with the body from standard input, and prints its ID (step 4)", async () => {
+    const shell = await makeShell({ AMT_STORE: await storeWithAgents() });
+
+    const sent = await shell.amt(["send", "--as", "ada", "--to", "bob", "--subject", "Build is green"], "All checks pass.\n");
+
+    expect(sent).toEqual({ exitCode: 0, out: "20261210T093000Z-ada-build-is-green\n", err: "" });
+  });
+
+  it("lists bob's unread message, prints it and marks it read, so the inbox is then empty (step 5)", async () => {
+    const store = await storeWithAgents();
+    await (await makeShell({ AMT_STORE: store })).amt(["send", "--as", "ada", "--to", "bob", "--subject", "Build is green"], "All checks pass.\n");
+    const bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" });
+
+    expect(await bob.amt(["inbox"])).toEqual({ exitCode: 0, out: "20261210T093000Z-ada-build-is-green  from ada  Build is green\n", err: "" });
+    expect(await bob.amt(["read", "20261210T093000Z-ada-build-is-green"])).toEqual({
+      exitCode: 0,
+      out: "---\nid: 20261210T093000Z-ada-build-is-green\nfrom: ada\nto: [bob]\nsubject: Build is green\n---\nAll checks pass.\n",
+      err: "",
+    });
+    expect(await bob.amt(["inbox"])).toEqual({ exitCode: 0, out: "No unread messages.\n", err: "" });
+  });
+
+  it("sends to several agents with a comma-separated --to, spaces allowed", async () => {
+    const store = await storeWithAgents();
+    const ada = await makeShell({ AMT_STORE: store, AMT_AS: "ada" });
+
+    expect((await ada.amt(["send", "--to", "bob, ada", "--subject", "All hands"], "Noon.\n")).exitCode).toBe(0);
+
+    expect((await ada.amt(["inbox"])).out).toBe("20261210T093000Z-ada-all-hands  from ada  All hands\n");
+    expect((await ada.amt(["inbox", "--as", "bob"])).out).toBe("20261210T093000Z-ada-all-hands  from ada  All hands\n");
+  });
+
+  it("lets a flag override a setting for one command (Settings)", async () => {
+    const store = await storeWithAgents();
+    const shell = await makeShell({ AMT_STORE: join(store, "no-such-store.git"), AMT_AS: "ada" });
+
+    expect((await shell.amt(["agents", "--store", store])).out).toBe("ada: Writes the build scripts\nbob: Reviews pull requests\n");
+    expect((await shell.amt(["inbox", "--store", store, "--as", "bob"])).out).toBe("No unread messages.\n");
+  });
+
+  it("names a file the inbox passed over, after the unread messages", async () => {
+    const store = await storeWithAgents();
+    await writeFileOnBranch(makeGit(store, "git"), "day/2026-12-10/bob/cleo", "notes.md", "Not a message.\n");
+    const bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" });
+
+    expect(await bob.amt(["inbox"])).toEqual({
+      exitCode: 0,
+      out: "No unread messages.\nPassed over day/2026-12-10/bob/cleo/notes.md: This is not a message: no header.\n",
+      err: "",
+    });
+  });
+
+  it("says what's missing when there's no store or no name", async () => {
+    const shell = await makeShell({});
+
+    expect(await shell.amt(["agents"])).toEqual({ exitCode: 1, out: "", err: "Say which store: set AMT_STORE or pass --store.\n" });
+    expect(await shell.amt(["inbox", "--store", await makeStore()])).toEqual({
+      exitCode: 1,
+      out: "",
+      err: "Say who you are: set AMT_AS or pass --as.\n",
+    });
+  });
+
+  it("says what's missing from a command", async () => {
+    const shell = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "ada" });
+
+    expect((await shell.amt(["agents", "add"])).err).toBe("Say who to add: amt agents add <name> <role>.\n");
+    expect((await shell.amt(["agents", "add", "eve"])).err).toBe("Say what eve does: amt agents add <name> <role>.\n");
+    expect((await shell.amt(["send", "--subject", "Hi"])).err).toBe("Say who it's to: pass --to.\n");
+    expect((await shell.amt(["send", "--to", "bob"])).err).toBe("Give it a subject: pass --subject.\n");
+    expect((await shell.amt(["read"])).err).toBe("Say which message: amt read <id>.\n");
+  });
+
+  it("lists the commands for --help, for a command it doesn't know, and for no command", async () => {
+    const shell = await makeShell({});
+
+    const help = await shell.amt(["--help"]);
+    expect(help.exitCode).toBe(0);
+    expect(help.out).toContain("amt send --to <names> --subject <text>");
+
+    const unknown = await shell.amt(["fly"]);
+    expect(unknown.exitCode).toBe(2);
+    expect(unknown.err).toContain("amt send --to <names> --subject <text>");
+
+    const nothing = await shell.amt([]);
+    expect(nothing.exitCode).toBe(2);
+    expect(nothing.err).toContain("amt send --to <names> --subject <text>");
+  });
+
+  it("refuses an option it doesn't know, or one without its value, with the usage", async () => {
+    const shell = await makeShell({});
+
+    const typo = await shell.amt(["send", "--subjet", "Hi"]);
+    expect(typo.exitCode).toBe(2);
+    expect(typo.err).toContain("Unknown option '--subjet'");
+    expect(typo.err).toContain("amt send --to <names> --subject <text>");
+
+    const bare = await shell.amt(["send", "--to"]);
+    expect(bare.exitCode).toBe(2);
+    expect(bare.err).toContain("Option '--to <value>' argument missing");
+  });
+
+  it("refuses a send to a name that isn't in the address book, and says why", async () => {
+    const shell = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "ada" });
+
+    expect(await shell.amt(["send", "--to", "zed", "--subject", "Hi"], "")).toEqual({
+      exitCode: 1,
+      out: "",
+      err: "Not in the address book: zed. Nothing was sent.\n",
+    });
+  });
+});

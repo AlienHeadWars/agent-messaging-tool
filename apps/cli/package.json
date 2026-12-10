@@ -1,0 +1,21 @@
+{
+  "name": "@agent-messaging-tool/cli",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "amt": "bin/amt.js"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json"
+  },
+  "dependencies": {
+    "@agent-messaging-tool/core": "0.0.0",
+    "@agent-messaging-tool/git-store": "0.0.0"
+  }
+}
