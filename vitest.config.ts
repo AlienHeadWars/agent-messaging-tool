@@ -13,6 +13,10 @@ export default defineConfig({
   },
   test: {
     include: ["packages/*/test/**/*.test.ts", "test/**/*.test.ts"],
+    // The store's tests run real git, and starting a git process on Windows is slow: a test
+    // that races three pushes takes over the default 5 seconds there. CI's 10 minutes is the
+    // real budget.
+    testTimeout: 30_000,
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.ts"],
