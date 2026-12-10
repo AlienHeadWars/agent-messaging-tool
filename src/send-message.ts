@@ -29,11 +29,12 @@ const MAX_ATTEMPTS = 3;
  * @returns The message as sent, with its ID.
  */
 export async function sendMessage(context: SendContext, draft: Draft): Promise<Message> {
-  await updateCopy(context);
-  checkReceivers(await readAddressBook(context.git), draft.to);
   const sentAt = context.clock.now();
   const message: Message = { id: makeMessageId(sentAt, draft.from, draft.subject), ...draft };
+  // Formatting checks the message itself, so a bad one is refused before the store is touched.
   const text = formatMessage(message);
+  await updateCopy(context);
+  checkReceivers(await readAddressBook(context.git), message.to);
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const commits: PendingCommit[] = [];
     for (const receiver of message.to) {

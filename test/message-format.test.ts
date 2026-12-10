@@ -40,6 +40,10 @@ describe("formatMessage", () => {
     expect(() => formatMessage({ ...message, from: "ada/x" })).toThrow('"ada/x" is not an agent name');
   });
 
+  it("refuses a message that names a receiver twice", () => {
+    expect(() => formatMessage({ ...message, to: ["bob", "cleo", "bob"] })).toThrow("A message names bob more than once.");
+  });
+
   it("refuses a message to nobody", () => {
     expect(() => formatMessage({ ...message, to: [] })).toThrow("A message needs at least one receiver");
   });

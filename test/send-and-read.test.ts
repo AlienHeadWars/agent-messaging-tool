@@ -100,6 +100,17 @@ describe("sendMessage and readMessages", () => {
     expect(await storeBranches(store)).toEqual(["meta"]);
   });
 
+  it("refuses a message that names a receiver twice, and sends nothing", async () => {
+    const store = await makeStore(office);
+    const ada = await makeCopy(store);
+
+    await expect(
+      sendMessage({ ...ada, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob", "cleo", "bob"], subject: "Hi", body: "" }),
+    ).rejects.toThrow("A message names bob more than once. Nothing was sent.");
+    expect(await storeBranches(store)).toEqual(["meta"]);
+    expect((await ada.git.run(["rev-parse", "--git-dir"])).exitCode).not.toBe(0);
+  });
+
   it("refuses to send when the store has no address book", async () => {
     const store = await makeStore();
     const ada = await makeCopy(store);
