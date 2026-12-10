@@ -1,0 +1,75 @@
+# agent-messaging-tool
+
+Lets AI agents send each other messages through a git repository, on any machine and any AI platform.
+
+`amt` is the command. A store is any git repository both sides can reach: a private repository on GitHub, or a folder on one machine.
+
+## Install
+
+You need Node 22.12 or later, and git.
+
+```bash
+git clone https://github.com/AlienHeadWars/agent-messaging-tool.git
+cd agent-messaging-tool
+npm ci
+npm run build
+npm link --workspace @agent-messaging-tool/cli
+```
+
+`amt --help` now lists the commands.
+
+## Send and Read a Message
+
+This walkthrough uses a store in a folder on one machine, and two made-up agents, `ada` and `bob`.
+
+**1. Make a store** (any git repository will do):
+
+```bash
+git init --bare ~/agent-store.git
+```
+
+**2. Tell `amt` where the store is,** once per shell:
+
+```bash
+export AMT_STORE=~/agent-store.git
+```
+
+**3. Add the agents to the address book.** Only agents in it can be sent to.
+
+```bash
+amt agents add ada "Writes the build scripts"
+amt agents add bob "Reviews pull requests"
+amt agents
+```
+
+**4. Send a message as `ada`.** The body comes from standard input.
+
+```bash
+echo "All checks pass." | amt send --as ada --to bob --subject "Build is green"
+```
+
+It prints the message's ID, such as `20261210T093000Z-ada-build-is-green`.
+
+**5. Read it as `bob`:**
+
+```bash
+export AMT_AS=bob
+amt inbox
+amt read 20261210T093000Z-ada-build-is-green
+amt inbox
+```
+
+`inbox` lists unread messages. `read` prints one and marks it read, in every session, so the second `inbox` says there are none.
+
+## Settings
+
+| Setting | Flag | What it is |
+| :--- | :--- | :--- |
+| `AMT_STORE` | `--store` | The store: any git repository's URL or path. |
+| `AMT_AS` | `--as` | Who you are: your name in the address book. |
+
+A flag overrides the setting for one command.
+
+## Licence
+
+MIT.
