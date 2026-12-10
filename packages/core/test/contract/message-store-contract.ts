@@ -33,7 +33,7 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
     it("delivers a message from one session that another session then reads", async () => {
       const store = await makeStore(office);
       const bob = await store.session();
-      expect(await readMessages(bob, "bob")).toEqual([]);
+      expect((await readMessages(bob, "bob")).messages).toEqual([]);
 
       const sent = await sendMessage({ store: await store.session(), clock: makeFakeClock(morning) }, {
         from: "ada",
@@ -49,13 +49,13 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
         subject: "Build is green",
         body: "All checks pass.\n",
       });
-      expect(await readMessages(bob, "bob")).toEqual([sent]);
+      expect((await readMessages(bob, "bob")).messages).toEqual([sent]);
     });
 
     it("delivers a message to several agents to each of them", async () => {
       const store = await makeStore(office);
       const reader = await store.session();
-      expect(await readMessages(reader, "cleo")).toEqual([]);
+      expect((await readMessages(reader, "cleo")).messages).toEqual([]);
 
       const sent = await sendMessage({ store: await store.session(), clock: makeFakeClock(morning) }, {
         from: "ada",
@@ -65,7 +65,7 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       });
 
       for (const receiver of ["bob", "cleo", "dan"]) {
-        expect(await readMessages(reader, receiver)).toEqual([sent]);
+        expect((await readMessages(reader, receiver)).messages).toEqual([sent]);
       }
     });
 
@@ -73,7 +73,7 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       const store = await makeStore(office);
       const ada = await store.session();
       const clock = makeFakeClock(morning);
-      expect(await readMessages(ada, "bob")).toEqual([]);
+      expect((await readMessages(ada, "bob")).messages).toEqual([]);
 
       const first = await sendMessage({ store: ada, clock }, { from: "ada", to: ["bob"], subject: "First", body: "1\n" });
       clock.set(new Date("2026-12-10T10:00:00Z"));
@@ -81,62 +81,62 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       clock.set(new Date("2026-12-11T08:00:00Z"));
       const third = await sendMessage({ store: ada, clock }, { from: "ada", to: ["bob"], subject: "Third", body: "3\n" });
 
-      expect(await readMessages(await store.session(), "bob")).toEqual([first, second, third]);
+      expect((await readMessages(await store.session(), "bob")).messages).toEqual([first, second, third]);
     });
 
     it("gives a receiver the messages from every sender, in the order they were sent", async () => {
       const store = await makeStore(office);
       const reader = await store.session();
-      expect(await readMessages(reader, "bob")).toEqual([]);
+      expect((await readMessages(reader, "bob")).messages).toEqual([]);
       const clock = makeFakeClock(new Date("2026-12-10T11:00:00Z"));
 
       const fromCleo = await sendMessage({ store: await store.session(), clock }, { from: "cleo", to: ["bob"], subject: "Docs", body: "" });
       clock.set(morning);
       const fromAda = await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Build", body: "" });
 
-      expect(await readMessages(reader, "bob")).toEqual([fromAda, fromCleo]);
+      expect((await readMessages(reader, "bob")).messages).toEqual([fromAda, fromCleo]);
     });
 
     it("gives a receiver only the messages addressed to them", async () => {
       const store = await makeStore(office);
       const ada = await store.session();
       const clock = makeFakeClock(morning);
-      expect(await readMessages(ada, "bob")).toEqual([]);
+      expect((await readMessages(ada, "bob")).messages).toEqual([]);
 
       const toBob = await sendMessage({ store: ada, clock }, { from: "ada", to: ["bob"], subject: "For bob", body: "" });
       await sendMessage({ store: ada, clock }, { from: "ada", to: ["cleo"], subject: "For cleo", body: "" });
 
-      expect(await readMessages(await store.session(), "bob")).toEqual([toBob]);
-      expect(await readMessages(await store.session(), "dan")).toEqual([]);
+      expect((await readMessages(await store.session(), "bob")).messages).toEqual([toBob]);
+      expect((await readMessages(await store.session(), "dan")).messages).toEqual([]);
     });
 
     it("refuses a send to a name that isn't in the address book, and delivers nothing", async () => {
       const store = await makeStore(office);
       const ada = await store.session();
-      expect(await readMessages(ada, "bob")).toEqual([]);
+      expect((await readMessages(ada, "bob")).messages).toEqual([]);
 
       await expect(
         sendMessage({ store: ada, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob", "zed"], subject: "Hi", body: "" }),
       ).rejects.toThrow("Not in the address book: zed. Nothing was sent.");
-      expect(await readMessages(await store.session(), "bob")).toEqual([]);
+      expect((await readMessages(await store.session(), "bob")).messages).toEqual([]);
     });
 
     it("refuses a message that names a receiver twice, and delivers nothing", async () => {
       const store = await makeStore(office);
       const ada = await store.session();
-      expect(await readMessages(ada, "bob")).toEqual([]);
+      expect((await readMessages(ada, "bob")).messages).toEqual([]);
 
       await expect(
         sendMessage({ store: ada, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob", "cleo", "bob"], subject: "Hi", body: "" }),
       ).rejects.toThrow("A message names bob more than once. Nothing was sent.");
-      expect(await readMessages(await store.session(), "bob")).toEqual([]);
-      expect(await readMessages(await store.session(), "cleo")).toEqual([]);
+      expect((await readMessages(await store.session(), "bob")).messages).toEqual([]);
+      expect((await readMessages(await store.session(), "cleo")).messages).toEqual([]);
     });
 
     it("refuses to send when the store has no address book", async () => {
       const store = await makeStore(undefined);
       const ada = await store.session();
-      expect(await readMessages(ada, "bob")).toEqual([]);
+      expect((await readMessages(ada, "bob")).messages).toEqual([]);
 
       await expect(
         sendMessage({ store: ada, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob"], subject: "Hi", body: "" }),
@@ -147,13 +147,13 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       const store = await makeStore(office);
       const ada = await store.session();
       const clock = makeFakeClock(morning);
-      expect(await readMessages(ada, "bob")).toEqual([]);
+      expect((await readMessages(ada, "bob")).messages).toEqual([]);
       const first = await sendMessage({ store: ada, clock }, { from: "ada", to: ["bob"], subject: "Same", body: "1\n" });
 
       await expect(sendMessage({ store: ada, clock }, { from: "ada", to: ["bob"], subject: "Same", body: "2\n" })).rejects.toThrow(
         "A message with the ID 20261210T093000Z-ada-same is already",
       );
-      expect(await readMessages(await store.session(), "bob")).toEqual([first]);
+      expect((await readMessages(await store.session(), "bob")).messages).toEqual([first]);
     });
   });
 }

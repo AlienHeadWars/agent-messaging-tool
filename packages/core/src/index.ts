@@ -1,4 +1,5 @@
 export type { Agent } from "./parse-address-book.js";
+export type { Inbox, PassedOver } from "./inbox.js";
 export type { Clock } from "./clock.js";
 export type { Message } from "./message.js";
 export type { MessageStore } from "./message-store.js";

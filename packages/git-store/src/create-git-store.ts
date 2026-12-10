@@ -1,4 +1,4 @@
-import type { Agent, Message, MessageStore } from "@agent-messaging-tool/core";
+import type { Agent, Inbox, Message, MessageStore } from "@agent-messaging-tool/core";
 import type { Copy } from "./copy.js";
 import { deliverMessage } from "./deliver-message.js";
 import { readAddressBook } from "./read-address-book.js";
@@ -13,7 +13,7 @@ import { updateCopy } from "./update-copy.js";
 export function createGitStore(copy: Copy): MessageStore {
   return {
     deliver: (message: Message): Promise<void> => deliverMessage(copy, message),
-    messagesFor: (receiver: string): Promise<Message[]> => readStoreMessages(copy, receiver),
+    messagesFor: (receiver: string): Promise<Inbox> => readStoreMessages(copy, receiver),
     addressBook: async (): Promise<Agent[]> => {
       await updateCopy(copy);
       return readAddressBook(copy.git);

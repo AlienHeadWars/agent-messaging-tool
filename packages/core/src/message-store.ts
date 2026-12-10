@@ -1,3 +1,4 @@
+import type { Inbox } from "./inbox.js";
 import type { Message } from "./message.js";
 import type { Agent } from "./parse-address-book.js";
 
@@ -15,11 +16,12 @@ export interface MessageStore {
    */
   deliver(message: Message): Promise<void>;
   /**
-   * Every message in the store addressed to one agent.
+   * Every message in the store addressed to one agent. A file it can't read is passed over
+   * and named, so one bad file never hides the rest.
    * @param receiver The agent's name.
-   * @returns The messages, in no set order: `readMessages` orders them.
+   * @returns The messages, in no set order (`readMessages` orders them), and any file passed over.
    */
-  messagesFor(receiver: string): Promise<Message[]>;
+  messagesFor(receiver: string): Promise<Inbox>;
   /**
    * Reads the address book.
    * @returns Every agent in it. It throws when the store has no address book.
