@@ -2,12 +2,8 @@ import { describe, expect, it } from "vitest";
 import { dayBranch, parseDayBranch } from "../src/day-branch.js";
 
 describe("dayBranch", () => {
-  it("names the branch by the UTC day, then the receiver, then the sender", () => {
-    expect(dayBranch(new Date("2026-12-10T09:30:00Z"), "bob", "ada")).toBe("day/2026-12-10/bob/ada");
-  });
-
-  it("uses the UTC day when the sender's local day is a different one", () => {
-    expect(dayBranch(new Date("2026-12-10T23:30:00-05:00"), "bob", "ada")).toBe("day/2026-12-11/bob/ada");
+  it("names the branch by the day, then the receiver, then the sender", () => {
+    expect(dayBranch("2026-12-10", "bob", "ada")).toBe("day/2026-12-10/bob/ada");
   });
 });
 

@@ -6,9 +6,18 @@ import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
 
 const bareBuiltins = builtinModules.filter((name) => !name.startsWith("node:") && !name.startsWith("_"));
+const builtinPaths = bareBuiltins.map((name) => ({ name, message: `Import it as "node:${name}".` }));
+
+// The package boundaries. A later block's rule options replace an earlier block's, so each
+// block repeats the built-in paths alongside its own.
+const libraryMayNotImportApps = { group: ["@agent-messaging-tool/cli", "@agent-messaging-tool/mcp", "**/apps/**"], message: "A library never imports an application." };
+const coreMayNotImportGit = [
+  { group: ["@agent-messaging-tool/git-store", "**/git-store/**"], message: "core knows nothing of any store's implementation." },
+  { group: ["node:child_process", "child_process"], message: "core runs no programs: that belongs to a store's package." },
+];
 
 export default tseslint.config(
-  { ignores: ["dist/", "coverage/", "node_modules/"] },
+  { ignores: ["**/dist/", "**/coverage/", "**/node_modules/"] },
   {
     // AGENTS.md forbids eslint-disable in any form, so inline config is switched off rather than policed.
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
@@ -34,10 +43,7 @@ export default tseslint.config(
         "error",
         { selector: "CallExpression[callee.property.name='forEach']", message: "Use for ... of, not forEach." },
       ],
-      "no-restricted-imports": [
-        "error",
-        { paths: bareBuiltins.map((name) => ({ name, message: `Import it as "node:${name}".` })) },
-      ],
+      "no-restricted-imports": ["error", { paths: builtinPaths }],
       "jsdoc/require-jsdoc": [
         "error",
         {
@@ -49,7 +55,17 @@ export default tseslint.config(
     },
   },
   {
-    files: ["test/**/*.ts"],
+    files: ["packages/*/src/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { paths: builtinPaths, patterns: [libraryMayNotImportApps] }] },
+  },
+  {
+    files: ["packages/core/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: builtinPaths, patterns: [libraryMayNotImportApps, ...coreMayNotImportGit] }],
+    },
+  },
+  {
+    files: ["**/test/**/*.ts"],
     rules: {
       "max-lines-per-function": "off",
       "max-lines": "off",

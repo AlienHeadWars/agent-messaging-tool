@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeMessageId } from "../src/message-id.js";
+import { makeMessageId, messageDay } from "../src/message-id.js";
 
 const sentAt = new Date("2026-12-08T18:15:00.250Z");
 
@@ -24,5 +24,16 @@ describe("makeMessageId", () => {
 
   it("calls a subject with no letters or digits a message", () => {
     expect(makeMessageId(sentAt, "cleo", "!!!")).toBe("20261208T181500Z-cleo-message");
+  });
+});
+
+describe("messageDay", () => {
+  it("reads the UTC day a message was sent on from its ID", () => {
+    expect(messageDay("20261208T181500Z-ada-level-swap")).toBe("2026-12-08");
+  });
+
+  it("gives the UTC day, which a sender west of Greenwich may still call the day before", () => {
+    const id = makeMessageId(new Date("2026-12-10T23:30:00-05:00"), "ada", "Late");
+    expect(messageDay(id)).toBe("2026-12-11");
   });
 });

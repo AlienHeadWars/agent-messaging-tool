@@ -1,5 +1,5 @@
+import { parseAddressBook, type Agent } from "@agent-messaging-tool/core";
 import type { Git } from "./git.js";
-import { parseAddressBook, type Agent } from "./parse-address-book.js";
 import { runGit } from "./run-git.js";
 import { storeRef } from "./store-ref.js";
 

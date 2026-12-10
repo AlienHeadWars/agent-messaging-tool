@@ -10,13 +10,13 @@ const DAY_BRANCH = /^day\/(\d{4}-\d{2}-\d{2})\/([^/]+)\/([^/]+)$/;
 
 /**
  * Names the branch that holds one sender's messages to one receiver on one UTC day.
- * @param sentAt When the message is sent.
+ * @param day The UTC day, as `yyyy-mm-dd`.
  * @param receiver The receiver's name.
  * @param sender The sender's name.
  * @returns A branch name such as `day/2026-12-10/bob/ada`.
  */
-export function dayBranch(sentAt: Date, receiver: string, sender: string): string {
-  return `day/${sentAt.toISOString().slice(0, 10)}/${receiver}/${sender}`;
+export function dayBranch(day: string, receiver: string, sender: string): string {
+  return `day/${day}/${receiver}/${sender}`;
 }
 
 /**

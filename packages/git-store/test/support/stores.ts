@@ -1,18 +1,10 @@
 import { join } from "node:path";
+import type { Agent } from "@agent-messaging-tool/core";
 import type { Copy } from "../../src/copy.js";
 import type { Git, GitResult } from "../../src/git.js";
 import { makeGit } from "../../src/make-git.js";
-import type { Agent } from "../../src/parse-address-book.js";
 import { runGit } from "../../src/run-git.js";
 import { makeTempFolder } from "./temp-folder.js";
-
-/** The office the tests use: made-up agents only. */
-export const office: readonly Agent[] = [
-  { name: "ada", role: "Writes the build scripts" },
-  { name: "bob", role: "Reviews pull requests" },
-  { name: "cleo", role: "Keeps the docs" },
-  { name: "dan", role: "Runs the release" },
-];
 
 /** Makes an empty bare store in a temporary folder, with the address book on `meta` when given one. */
 export async function makeStore(addressBook?: readonly Agent[]): Promise<string> {
