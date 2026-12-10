@@ -115,6 +115,12 @@ describe("sendMessage and readMessages", () => {
     await expect(readMessages(ada, "ada")).rejects.toThrow(/git fetch .* failed: .*no-such-store\.git/);
   });
 
+  it("refuses a store address that git would read as an option", async () => {
+    const ada = await makeCopy("--upload-pack=no-such-program");
+
+    await expect(readMessages(ada, "ada")).rejects.toThrow('The store "--upload-pack=no-such-program" can\'t start with "-".');
+  });
+
   it("keeps the session's copy as git's database alone, with no files checked out", async () => {
     const store = await makeStore(office);
     const ada = await makeCopy(store);

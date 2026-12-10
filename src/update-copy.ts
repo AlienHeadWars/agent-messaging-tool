@@ -11,6 +11,11 @@ const STORE_BRANCHES = "+refs/heads/*:refs/store/*";
  * @returns Nothing, once the copy matches the store.
  */
 export async function updateCopy(copy: Copy): Promise<void> {
+  // The store's address goes to git as an argument, where a leading "-" makes it an option,
+  // such as one that runs a program. Every push follows an update, so this guards both.
+  if (copy.store.startsWith("-")) {
+    throw new Error(`The store "${copy.store}" can't start with "-".`);
+  }
   await runGit(copy.git, ["init", "--bare", "--quiet"]);
   await runGit(copy.git, ["fetch", "--quiet", "--prune", "--no-tags", copy.store, STORE_BRANCHES]);
 }
