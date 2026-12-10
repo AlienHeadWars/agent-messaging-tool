@@ -7,7 +7,7 @@ import { makeFakeClock } from "../../core/test/support/fake-clock.js";
 import { createGitStore } from "../src/create-git-store.js";
 import { makeGit } from "../src/make-git.js";
 import { runGit } from "../src/run-git.js";
-import { beforeEachPush, commitCount, makeCopy, makeStore, storeBranches, writeFileOnBranch } from "./support/stores.js";
+import { beforeEachPush, commitCount, makeCopy, makeStore, storeBranches, writeFileOnBranch, writeFolderOnBranch } from "./support/stores.js";
 
 const morning = new Date("2026-12-10T09:30:00Z");
 
@@ -124,7 +124,7 @@ describe("the git store", () => {
     const later = await sendMessage({ store: clashing, clock }, { from: "ada", to: ["bob"], subject: "Later", body: "" });
 
     expect(await commitCount(store, "day/2026-12-10/bob/ada")).toBe(2);
-    expect(await readMessages(createGitStore(await makeCopy(store)), "bob")).toEqual([earlier, later]);
+    expect((await readMessages(createGitStore(await makeCopy(store)), "bob")).messages).toEqual([earlier, later]);
   });
 
   it("gives up and says so when the branch moves under it three times running", async () => {
@@ -145,7 +145,7 @@ describe("the git store", () => {
     await expect(sendMessage({ store: clashing, clock }, { from: "ada", to: ["bob"], subject: "Never lands", body: "" })).rejects.toThrow(
       "Couldn't send: the store moved under this send 3 times running. Nothing was sent.",
     );
-    const subjects = (await readMessages(createGitStore(await makeCopy(store)), "bob")).map((message) => message.subject);
+    const subjects = (await readMessages(createGitStore(await makeCopy(store)), "bob")).messages.map((message) => message.subject);
     expect(subjects).toEqual(["Interruption 1", "Interruption 2", "Interruption 3"]);
   });
 
@@ -171,6 +171,34 @@ describe("the git store", () => {
 
     const sent = await sendMessage({ store: ada, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
 
-    expect(await readMessages(createGitStore(await makeCopy(store)), "bob")).toEqual([sent]);
+    expect(await readMessages(createGitStore(await makeCopy(store)), "bob")).toEqual({ messages: [sent], passedOver: [] });
+  });
+
+  it("passes over a file it can't read as a message, names it, and still gives the receiver the rest", async () => {
+    const store = await makeStore(office);
+    await writeFileOnBranch(makeGit(store, "git"), "day/2026-12-10/bob/cleo", "notes.md", "Not a message.\n");
+    expect(await storeBranches(store)).toEqual(["day/2026-12-10/bob/cleo", "meta"]);
+    const ada = createGitStore(await makeCopy(store));
+
+    const sent = await sendMessage({ store: ada, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+
+    expect(await readMessages(createGitStore(await makeCopy(store)), "bob")).toEqual({
+      messages: [sent],
+      passedOver: [{ where: "day/2026-12-10/bob/cleo/notes.md", reason: "This is not a message: no header." }],
+    });
+  });
+
+  it("passes over a folder on a receiver's branch, names it, and still gives the receiver the rest", async () => {
+    const store = await makeStore(office);
+    await writeFolderOnBranch(makeGit(store, "git"), "day/2026-12-10/bob/cleo", "attachments", "note.md", "A note.\n");
+    expect(await storeBranches(store)).toEqual(["day/2026-12-10/bob/cleo", "meta"]);
+    const ada = createGitStore(await makeCopy(store));
+
+    const sent = await sendMessage({ store: ada, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+
+    expect(await readMessages(createGitStore(await makeCopy(store)), "bob")).toEqual({
+      messages: [sent],
+      passedOver: [{ where: "day/2026-12-10/bob/cleo/attachments", reason: "This is not a file." }],
+    });
   });
 });
