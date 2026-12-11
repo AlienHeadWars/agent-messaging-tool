@@ -14,6 +14,7 @@ describe("core's entry point", () => {
       "readMessages",
       "sendMessage",
       "unreadMessages",
+      "waitForMail",
     ]);
   });
 });

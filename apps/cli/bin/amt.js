@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import process from "node:process";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
+import { setTimeout as sleep } from "node:timers/promises";
 import { runAmt } from "../dist/run-amt.js";
 
 // The copies hold every message this user has received, so they live in the user's own
@@ -18,5 +19,6 @@ process.exitCode = await runAmt(process.argv.slice(2), {
   write: (output) => process.stdout.write(output),
   writeError: (output) => process.stderr.write(output),
   clock: { now: () => new Date() },
+  wait: (milliseconds) => sleep(milliseconds),
   copies,
 });

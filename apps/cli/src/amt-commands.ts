@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { addAgent, formatMessage, readMessage, sendMessage, unreadMessages, type MessageStore } from "@agent-messaging-tool/core";
+import { addAgent, formatMessage, readMessage, sendMessage, unreadMessages, waitForMail, type Inbox, type MessageStore } from "@agent-messaging-tool/core";
 import { createGitStore, makeGit } from "@agent-messaging-tool/git-store";
 import type { AmtContext } from "./amt-context.js";
 
@@ -10,8 +10,11 @@ export interface Request {
   readonly options: Readonly<Record<string, string | undefined>>;
 }
 
-/** One of `amt`'s commands. */
-export type Command = (request: Request, context: AmtContext) => Promise<void>;
+/** One of `amt`'s commands. It gives an exit code only when it isn't 0. */
+export type Command = (request: Request, context: AmtContext) => Promise<number | undefined>;
+
+/** The exit code of a listener whose time ran out with no mail: start it again. */
+const NO_MAIL = 3;
 
 function need(value: string | undefined, missing: string): string {
   if (value === undefined) {
@@ -66,7 +69,30 @@ const send: Command = async (request, context) => {
 };
 
 const inbox: Command = async (request, context) => {
-  const { messages, passedOver } = await unreadMessages(openStore(request, context), whoAmI(request, context));
+  context.write(inboxLines(await unreadMessages(openStore(request, context), whoAmI(request, context))));
+  return undefined;
+};
+
+const listen: Command = async (request, context) => {
+  const minutes = request.options["for"];
+  const until = minutes === undefined ? undefined : new Date(context.clock.now().getTime() + readMinutes(minutes) * 60_000);
+  const mail = await waitForMail({ store: openStore(request, context), clock: context.clock, wait: context.wait }, whoAmI(request, context), until);
+  if (mail === undefined) {
+    context.write("No mail yet.\n");
+    return NO_MAIL;
+  }
+  context.write(inboxLines(mail));
+  return undefined;
+};
+
+function readMinutes(minutes: string): number {
+  if (!/^[1-9]\d*$/.test(minutes)) {
+    throw new Error("Say how long to listen in whole minutes: --for <minutes>.");
+  }
+  return Number(minutes);
+}
+
+function inboxLines({ messages, passedOver }: Inbox): string {
   const lines = messages.map((message) => `${message.id}  from ${message.from}  ${message.subject}`);
   if (lines.length === 0) {
     lines.push("No unread messages.");
@@ -74,8 +100,8 @@ const inbox: Command = async (request, context) => {
   for (const skipped of passedOver) {
     lines.push(`Passed over ${skipped.where}: ${skipped.reason}`);
   }
-  context.write(`${lines.join("\n")}\n`);
-};
+  return `${lines.join("\n")}\n`;
+}
 
 const read: Command = async (request, context) => {
   const id = need(request.words[1], "Say which message: amt read <id>.");
@@ -84,4 +110,4 @@ const read: Command = async (request, context) => {
 };
 
 /** The commands, by their first word. */
-export const commands: Readonly<Record<string, Command>> = { agents, send, inbox, read };
+export const commands: Readonly<Record<string, Command>> = { agents, send, inbox, listen, read };
