@@ -35,7 +35,7 @@ describe("parseAddressBook", () => {
     expect(parseAddressBook(text)).toEqual({
       agents: [{ name: "bob", role: "Reviews pull requests" }],
       passedOver: [
-        { where: "entry 1", reason: notAnAgent },
+        { where: "entry 1 (ada)", reason: notAnAgent },
         { where: "entry 2", reason: notAnAgent },
         { where: "entry 3", reason: notAnAgent },
         { where: "entry 4", reason: notAnAgent },

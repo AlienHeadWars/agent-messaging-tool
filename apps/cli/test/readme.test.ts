@@ -142,7 +142,7 @@ describe("the README's walkthrough", () => {
       out:
         "ada: Writes the build scripts\n" +
         'Passed over entry 2: "Dan" is not an agent name: use lowercase letters, digits and single hyphens.\n' +
-        "Passed over entry 3: This is not an agent: it needs a name and a role.\n",
+        "Passed over entry 3 (eve): This is not an agent: it needs a name and a role.\n",
       err: "",
     });
   });
@@ -158,6 +158,25 @@ describe("the README's walkthrough", () => {
     expect((await shell.amt(["inbox", "--as", "bob"])).exitCode).toBe(0);
 
     expect(await readdir(shell.copies)).toHaveLength(2);
+  });
+
+  it("refuses to read for a name that isn't in the address book, so a typo in AMT_AS never looks like an empty inbox", async () => {
+    const shell = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "bbo" });
+
+    expect(await shell.amt(["inbox"])).toEqual({ exitCode: 1, out: "", err: "bbo isn't in the address book, so has no inbox.\n" });
+  });
+
+  it("says which entries the address book passed over when it refuses a reader, so a broken entry of their own is easy to find", async () => {
+    const store = await makeStore();
+    const handEdited = [{ name: "ada", role: "Writes the build scripts" }, { name: "eve" }];
+    await writeFileOnBranch(makeGit(store, "git"), "meta", "agents.json", JSON.stringify(handEdited));
+    const eve = await makeShell({ AMT_STORE: store, AMT_AS: "eve" });
+
+    expect(await eve.amt(["inbox"])).toEqual({
+      exitCode: 1,
+      out: "",
+      err: "eve isn't in the address book, so has no inbox. It passed over entry 2 (eve): This is not an agent: it needs a name and a role.\n",
+    });
   });
 
   it("says what's missing when there's no store or no name", async () => {
