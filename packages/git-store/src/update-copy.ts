@@ -11,6 +11,13 @@ const STORE_BRANCHES = "+refs/heads/*:refs/store/*";
 const LOCKED = /cannot lock ref|could not lock config file/;
 const MAX_ATTEMPTS = 3;
 
+// A fetch that stalls would otherwise hang until something kills it, and a killed fetch can
+// leave a lock behind. Below 1000 bytes a second for 30 seconds, git gives up and says so.
+const STALLED = [
+  ["http.lowSpeedLimit", "1000"],
+  ["http.lowSpeedTime", "30"],
+] as const;
+
 /**
  * Makes the copy if it isn't there yet, then brings it up to date with the store.
  * @param copy The session's copy and its store.
@@ -43,6 +50,9 @@ async function makeAndFetch(copy: Copy): Promise<void> {
   // agent would then wait on, so it's only made when it's missing.
   if ((await copy.git.run(["rev-parse", "--git-dir"])).exitCode !== 0) {
     await runGit(copy.git, ["init", "--bare", "--quiet"]);
+    for (const [key, value] of STALLED) {
+      await runGit(copy.git, ["config", key, value]);
+    }
   }
   await runGit(copy.git, ["fetch", "--quiet", "--prune", "--no-tags", copy.store, STORE_BRANCHES]);
 }

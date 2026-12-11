@@ -107,6 +107,16 @@ describe("the git store", () => {
     expect(await runGit(copy.git, ["rev-parse", "--is-bare-repository"])).toBe("true\n");
   });
 
+  it("gives up on a fetch that has stalled for 30 seconds, so a listener's check can't hang until it's killed", async () => {
+    const store = await makeStore(office);
+    const copy = await makeCopy(store);
+
+    await readMessages(createGitStore(copy), "bob");
+
+    expect(await runGit(copy.git, ["config", "http.lowSpeedLimit"])).toBe("1000\n");
+    expect(await runGit(copy.git, ["config", "http.lowSpeedTime"])).toBe("30\n");
+  });
+
   it("lands a message on top when another session under the same name pushed to the branch first", async () => {
     const store = await makeStore(office);
     expect(await storeBranches(store)).toEqual(["meta"]);
