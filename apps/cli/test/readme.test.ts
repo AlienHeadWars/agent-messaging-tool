@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -17,12 +18,15 @@ interface Run {
 }
 
 interface Shell {
+  /** The folder this shell's `amt` keeps its store copies in. */
+  readonly copies: string;
   amt(args: readonly string[], input?: string): Promise<Run>;
 }
 
 async function makeShell(env: Record<string, string>): Promise<Shell> {
   const copies = await makeTempFolder();
   return {
+    copies,
     amt: async (args: readonly string[], input = ""): Promise<Run> => {
       let out = "";
       let err = "";
@@ -141,6 +145,19 @@ describe("the README's walkthrough", () => {
         "Passed over entry 3: This is not an agent: it needs a name and a role.\n",
       err: "",
     });
+  });
+
+  it("keeps a copy of the store for each agent, so agents on one machine never share git's locks (Settings)", async () => {
+    const shell = await makeShell({ AMT_STORE: await storeWithAgents() });
+    expect(await readdir(shell.copies)).toEqual([]);
+
+    expect((await shell.amt(["inbox", "--as", "ada"])).exitCode).toBe(0);
+    expect(await readdir(shell.copies)).toHaveLength(1);
+    expect((await shell.amt(["send", "--as", "ada", "--to", "bob", "--subject", "Hi"])).exitCode).toBe(0);
+    expect(await readdir(shell.copies)).toHaveLength(1);
+    expect((await shell.amt(["inbox", "--as", "bob"])).exitCode).toBe(0);
+
+    expect(await readdir(shell.copies)).toHaveLength(2);
   });
 
   it("says what's missing when there's no store or no name", async () => {
