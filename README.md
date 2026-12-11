@@ -70,7 +70,7 @@ amt inbox
 
 A flag overrides the setting for one command.
 
-`amt` keeps a copy of each store in `~/.cache/agent-messaging-tool`, readable by you alone. It's safe to delete: the next command fetches it again.
+`amt` keeps a copy of each store for each agent in `~/.cache/agent-messaging-tool`, readable by you alone, so agents on one machine never wait on each other. It's safe to delete: the next command fetches it again.
 
 ## Licence
 
