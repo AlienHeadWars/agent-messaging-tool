@@ -51,8 +51,8 @@ async function held(claimFile: string, clock: Clock): Promise<boolean> {
   return Date.parse(expires) > clock.now().getTime() && /^[1-9]\d*$/.test(listener) && running(Number(listener));
 }
 
-// The claims folder is the user's alone, so a listener's process is always one they may signal.
-// Signal 0 only asks whether it's there.
+// Signal 0 only asks whether the process is there. Any error means our listener has gone:
+// EPERM means the process ID now belongs to another user, whose process can't be our listener.
 function running(pid: number): boolean {
   try {
     process.kill(pid, 0);
