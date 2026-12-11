@@ -102,6 +102,8 @@ describe("commands that overlap", () => {
     );
 
     const sent = outcomes.flatMap((outcome) => (outcome.status === "fulfilled" ? [outcome.value] : []));
+    // Each attempt has one winner, so a send always lands: a run where none did would prove nothing.
+    expect(sent.length).toBeGreaterThan(0);
     const received = (await readMessages(createGitStore(await makeCopy(store)), "bob")).messages;
     expect(received.map((message: Message) => message.subject).sort()).toEqual(sent.map((message) => message.subject).sort());
     for (const outcome of outcomes) {
