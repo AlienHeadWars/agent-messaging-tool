@@ -240,6 +240,17 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       expect((await unreadMessages(await store.session(), "cleo")).messages).toEqual([sent]);
     });
 
+    it("refuses a reader who isn't in the address book, so a mistyped name never reads an empty inbox", async () => {
+      const store = await makeStore(office);
+      const reader = await store.session();
+      const sent = await sendMessage({ store: reader, clock: makeFakeClock(morning) }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+      expect((await unreadMessages(reader, "bob")).messages).toEqual([sent]);
+
+      await expect(unreadMessages(reader, "bbo")).rejects.toThrow("bbo isn't in the address book, so has no inbox.");
+      await expect(readMessage(reader, "bbo", sent.id)).rejects.toThrow("bbo isn't in the address book, so has no inbox.");
+      expect((await unreadMessages(await store.session(), "bob")).messages).toEqual([sent]);
+    });
+
     it("refuses a reader's name that isn't an agent name, before it touches the store", async () => {
       const store = await makeStore(office);
       const reader = await store.session();

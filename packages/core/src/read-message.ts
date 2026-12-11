@@ -1,4 +1,4 @@
-import { checkAgentName } from "./check-agent-name.js";
+import { checkReader } from "./check-reader.js";
 import type { Message } from "./message.js";
 import type { MessageStore } from "./message-store.js";
 import { readMessages } from "./read-messages.js";
@@ -11,7 +11,7 @@ import { readMessages } from "./read-messages.js";
  * @returns The message.
  */
 export async function readMessage(store: MessageStore, receiver: string, id: string): Promise<Message> {
-  checkAgentName(receiver);
+  await checkReader(store, receiver);
   const { messages } = await readMessages(store, receiver);
   const message = messages.find((candidate) => candidate.id === id);
   if (message === undefined) {

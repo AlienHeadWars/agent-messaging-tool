@@ -160,6 +160,12 @@ describe("the README's walkthrough", () => {
     expect(await readdir(shell.copies)).toHaveLength(2);
   });
 
+  it("refuses to read for a name that isn't in the address book, so a typo in AMT_AS never looks like an empty inbox", async () => {
+    const shell = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "bbo" });
+
+    expect(await shell.amt(["inbox"])).toEqual({ exitCode: 1, out: "", err: "bbo isn't in the address book, so has no inbox.\n" });
+  });
+
   it("says what's missing when there's no store or no name", async () => {
     const shell = await makeShell({});
 
