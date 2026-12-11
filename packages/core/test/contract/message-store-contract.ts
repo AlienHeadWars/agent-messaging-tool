@@ -29,6 +29,21 @@ export type MakeContractStore = (addressBook: readonly Agent[] | undefined) => P
 
 const morning = new Date("2026-12-10T09:30:00Z");
 
+/** A session whose first reads of mail fail, as they would while the store can't be reached. */
+function failingFirst(session: MessageStore, failures: number): MessageStore {
+  let left = failures;
+  return {
+    ...session,
+    messagesFor: (receiver: string): ReturnType<MessageStore["messagesFor"]> => {
+      if (left === 0) {
+        return session.messagesFor(receiver);
+      }
+      left -= 1;
+      return Promise.reject(new Error("The store couldn't be reached."));
+    },
+  };
+}
+
 /**
  * The tests every `MessageStore` must pass. A store's own package runs them against it,
  * so a second store proves itself by passing the same tests as the first.
@@ -297,6 +312,54 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       await expect(waitForMail({ store: bob, clock: makeFakeClock(morning), wait: () => Promise.resolve() }, "bbo")).rejects.toThrow(
         "bbo isn't in the address book, so has no inbox.",
       );
+    });
+
+    it("doesn't ring again for mail it has already rung for, and rings with all the unread mail when new mail joins it", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      const ada = await store.session();
+      const first = await sendMessage({ store: ada, clock }, { from: "ada", to: ["bob"], subject: "First", body: "" });
+      let second: Message | undefined;
+      const waits: number[] = [];
+      const wait = async (milliseconds: number): Promise<void> => {
+        waits.push(milliseconds);
+        second = await sendMessage({ store: ada, clock }, { from: "ada", to: ["bob"], subject: "Second", body: "" });
+      };
+
+      const rung = await waitForMail({ store: await store.session(), clock, wait }, "bob", undefined, new Set([first.id]));
+
+      expect(waits).toEqual([30_000]);
+      expect(rung?.messages).toEqual([first, second]);
+    });
+
+    it("rides out two failed checks in a row, so a passing network fault doesn't stop a listener", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      const sent = await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+      const bob = failingFirst(await store.session(), 2);
+      const waits: number[] = [];
+      const wait = (milliseconds: number): Promise<void> => {
+        waits.push(milliseconds);
+        return Promise.resolve();
+      };
+
+      const rung = await waitForMail({ store: bob, clock, wait }, "bob");
+
+      expect(waits).toEqual([30_000, 30_000]);
+      expect(rung?.messages).toEqual([sent]);
+    });
+
+    it("gives up on the third failed check in a row, with its error", async () => {
+      const store = await makeStore(office);
+      const bob = failingFirst(await store.session(), 3);
+      const waits: number[] = [];
+      const wait = (milliseconds: number): Promise<void> => {
+        waits.push(milliseconds);
+        return Promise.resolve();
+      };
+
+      await expect(waitForMail({ store: bob, clock: makeFakeClock(morning), wait }, "bob")).rejects.toThrow("The store couldn't be reached.");
+      expect(waits).toEqual([30_000, 30_000]);
     });
 
     it("stops between checks when its time is up, without ringing, so it's never stopped in the middle of one", async () => {
