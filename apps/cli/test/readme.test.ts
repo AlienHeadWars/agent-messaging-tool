@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readdir, rename } from "node:fs/promises";
+import { readdir, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -196,6 +196,24 @@ describe("the README's walkthrough", () => {
 
     expect(await bob.amt(["listen", "--wake", "--fro", "50"])).toMatchObject({ exitCode: 1, out: "" });
     expect(await bob.amt(["lisen", "--wake", "--for", "50"])).toMatchObject({ exitCode: 1, out: "" });
+  });
+
+  it("gives a hook in its Hooks section that wakes for mail, and that Claude Code won't stop before the listener's time is up (Hooks)", async () => {
+    const readme = await readFile(new URL("../../../README.md", import.meta.url), "utf8");
+    const snippet = /## Wake an Idle Claude Code Agent[\s\S]*?```json\n([\s\S]*?)```/.exec(readme)?.[1];
+    const settings = JSON.parse(snippet ?? "") as { env: Record<string, string>; hooks: { Stop: [{ hooks: [{ command: string; async: boolean; asyncRewake: boolean; timeout: number }] }] } };
+    const hook = settings.hooks.Stop[0].hooks[0];
+    const [command, ...args] = hook.command.split(" ");
+    const minutes = Number(args.at(-1));
+    expect({ command, async: hook.async, asyncRewake: hook.asyncRewake }).toEqual({ command: "amt", async: true, asyncRewake: true });
+    expect(hook.timeout).toBeGreaterThan(minutes * 60 + 150);
+    expect(Object.keys(settings.env).sort()).toEqual(["AMT_AS", "AMT_STORE"]);
+
+    const store = await storeWithAgents();
+    await (await makeShell({ AMT_STORE: store, AMT_AS: "ada" })).amt(["send", "--to", "bob", "--subject", "Hi"], "");
+    const bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" });
+
+    expect(await bob.amt(args)).toMatchObject({ exitCode: 2, err: expect.stringContaining("new mail for bob from ada") as unknown });
   });
 
   it("refuses a --for that isn't a whole number of minutes", async () => {
