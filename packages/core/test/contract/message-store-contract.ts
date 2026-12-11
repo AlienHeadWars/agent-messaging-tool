@@ -8,7 +8,10 @@ import { readMessages } from "../../src/read-messages.js";
 import { unreadMessages } from "../../src/unread-messages.js";
 import { sendMessage } from "../../src/send-message.js";
 import { waitForMail } from "../../src/wait-for-mail.js";
+import { wakeOnMail } from "../../src/wake-on-mail.js";
+import type { ListenerState } from "../../src/listener-state.js";
 import { makeFakeClock } from "../support/fake-clock.js";
+import { makeFakeListenerState } from "../support/fake-listener-state.js";
 
 /** The office the tests use: made-up agents only. */
 export const office: readonly Agent[] = [
@@ -28,6 +31,30 @@ export interface ContractStore {
 export type MakeContractStore = (addressBook: readonly Agent[] | undefined) => Promise<ContractStore>;
 
 const morning = new Date("2026-12-10T09:30:00Z");
+
+/** A session whose first reads of mail fail, as they would while the store can't be reached. */
+function failingFirst(session: MessageStore, failures: number): MessageStore {
+  let left = failures;
+  return {
+    ...session,
+    messagesFor: (receiver: string): ReturnType<MessageStore["messagesFor"]> => {
+      if (left === 0) {
+        return session.messagesFor(receiver);
+      }
+      left -= 1;
+      return Promise.reject(new Error("The store couldn't be reached."));
+    },
+  };
+}
+
+/** A wait that records how long it was asked to wait, and moves the clock on by that much. */
+function recordWaits(clock: ReturnType<typeof makeFakeClock>, waits: number[]): (milliseconds: number) => Promise<void> {
+  return (milliseconds: number): Promise<void> => {
+    waits.push(milliseconds);
+    clock.set(new Date(clock.now().getTime() + milliseconds));
+    return Promise.resolve();
+  };
+}
 
 /**
  * The tests every `MessageStore` must pass. A store's own package runs them against it,
@@ -299,6 +326,54 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       );
     });
 
+    it("doesn't ring again for mail it has already rung for, and rings with all the unread mail when new mail joins it", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      const ada = await store.session();
+      const first = await sendMessage({ store: ada, clock }, { from: "ada", to: ["bob"], subject: "First", body: "" });
+      let second: Message | undefined;
+      const waits: number[] = [];
+      const wait = async (milliseconds: number): Promise<void> => {
+        waits.push(milliseconds);
+        second = await sendMessage({ store: ada, clock }, { from: "ada", to: ["bob"], subject: "Second", body: "" });
+      };
+
+      const rung = await waitForMail({ store: await store.session(), clock, wait }, "bob", undefined, new Set([first.id]));
+
+      expect(waits).toEqual([30_000]);
+      expect(rung?.messages).toEqual([first, second]);
+    });
+
+    it("rides out two failed checks in a row, so a passing network fault doesn't stop a listener", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      const sent = await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+      const bob = failingFirst(await store.session(), 2);
+      const waits: number[] = [];
+      const wait = (milliseconds: number): Promise<void> => {
+        waits.push(milliseconds);
+        return Promise.resolve();
+      };
+
+      const rung = await waitForMail({ store: bob, clock, wait }, "bob");
+
+      expect(waits).toEqual([30_000, 30_000]);
+      expect(rung?.messages).toEqual([sent]);
+    });
+
+    it("gives up on the third failed check in a row, with its error", async () => {
+      const store = await makeStore(office);
+      const bob = failingFirst(await store.session(), 3);
+      const waits: number[] = [];
+      const wait = (milliseconds: number): Promise<void> => {
+        waits.push(milliseconds);
+        return Promise.resolve();
+      };
+
+      await expect(waitForMail({ store: bob, clock: makeFakeClock(morning), wait }, "bob")).rejects.toThrow("The store couldn't be reached.");
+      expect(waits).toEqual([30_000, 30_000]);
+    });
+
     it("stops between checks when its time is up, without ringing, so it's never stopped in the middle of one", async () => {
       const store = await makeStore(office);
       const bob = await store.session();
@@ -315,6 +390,75 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
 
       expect(rung).toBeUndefined();
       expect(waits).toEqual([30_000, 15_000]);
+    });
+
+    it("wakes for unread mail, naming who sent it, and stays quiet for the same mail until more comes", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+      await sendMessage({ store: await store.session(), clock }, { from: "cleo", to: ["bob"], subject: "Docs", body: "" });
+      await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Again", body: "" });
+      const context = { store: await store.session(), clock, wait: recordWaits(clock, []) };
+      const state = makeFakeListenerState(clock);
+
+      expect(await wakeOnMail(context, state, "bob", morning)).toEqual({ kind: "mail", senders: ["ada", "cleo"] });
+      expect(await wakeOnMail(context, state, "bob", new Date(morning.getTime() + 60_000))).toEqual({ kind: "quiet" });
+    });
+
+    it("wakes again when new mail joins mail it has woken for, naming only the new mail's senders", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+      const context = { store: await store.session(), clock, wait: recordWaits(clock, []) };
+      const state = makeFakeListenerState(clock);
+      expect(await wakeOnMail(context, state, "bob", morning)).toEqual({ kind: "mail", senders: ["ada"] });
+
+      await sendMessage({ store: await store.session(), clock }, { from: "cleo", to: ["bob"], subject: "Docs", body: "" });
+
+      expect(await wakeOnMail(context, state, "bob", morning)).toEqual({ kind: "mail", senders: ["cleo"] });
+    });
+
+    it("stands aside without touching the store while another listener for the agent holds the claim", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+      const waits: number[] = [];
+      const state = makeFakeListenerState(clock);
+      expect(await state.claim(new Date(morning.getTime() + 60_000))).toBe(true);
+
+      const woke = await wakeOnMail({ store: failingFirst(await store.session(), 99), clock, wait: recordWaits(clock, waits) }, state, "bob", morning);
+
+      expect(woke).toEqual({ kind: "busy" });
+      expect(await state.claim(new Date(morning.getTime() + 60_000))).toBe(false);
+      expect(await state.rung()).toEqual([]);
+    });
+
+    it("claims the listener only until two minutes after its time is up, so one that dies doesn't block the next for long", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      const claims: Date[] = [];
+      const state = makeFakeListenerState(clock);
+      const watched: ListenerState = { ...state, claim: (expires: Date): Promise<boolean> => {
+        claims.push(expires);
+        return state.claim(expires);
+      } };
+
+      const woke = await wakeOnMail({ store: await store.session(), clock, wait: recordWaits(clock, []) }, watched, "bob", new Date(morning.getTime() + 60_000));
+
+      expect(woke).toEqual({ kind: "quiet" });
+      expect(claims).toEqual([new Date(morning.getTime() + 180_000)]);
+    });
+
+    it("lets its claim go when it's done, even when the store can't be reached", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      const state = makeFakeListenerState(clock);
+
+      await expect(wakeOnMail({ store: failingFirst(await store.session(), 3), clock, wait: recordWaits(clock, []) }, state, "bob", new Date(morning.getTime() + 600_000))).rejects.toThrow(
+        "The store couldn't be reached.",
+      );
+
+      expect(await state.claim(morning)).toBe(true);
     });
 
     it("refuses a reader's name that isn't an agent name, before it touches the store", async () => {

@@ -71,6 +71,49 @@ amt listen --for 10
 
 With `--for`, it stops after that many minutes if no mail came, saying "No mail yet." with exit code 3. It stops between checks, never in the middle of one, so use `--for` rather than killing it.
 
+## Wake an Idle Claude Code Agent
+
+A Claude Code hook can run `listen` after each of the agent's turns, and wake the agent when mail lands, even while no one is typing. Add this to the agent's Claude Code settings, such as the project's `.claude/settings.json`, with its own store and name:
+
+```json
+{
+  "env": {
+    "AMT_STORE": "https://github.com/your-name/agent-store.git",
+    "AMT_AS": "bob"
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "amt listen --wake --for 50",
+            "async": true,
+            "asyncRewake": true,
+            "timeout": 3600
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+With `--wake`, `listen` wakes the agent once for each lot of new mail, naming who sent it, and the agent runs `amt inbox`. Mail the agent leaves unread doesn't wake it again; new mail does. When the 50 minutes are up, it wakes the agent to say it's still listening, and the hook starts again after that turn.
+
+* **One listener per agent on a machine wakes it.** A second one, started while the first listens, stops at once and says nothing.
+* **A store it can't reach stops it without waking the agent:** at the start, or for three checks in a row. An idle agent then hears nothing more until someone types; it sees the error then, and the hook starts again after that turn.
+* **If `amt` says git can't lock a file,** a git process was stopped part-way and left its lock behind. Delete that agent's copy (see Settings) and run the command again.
+
+`amt` stops with one of these exit codes:
+
+| Code | Meaning |
+| :--- | :--- |
+| 0 | It worked. With `--wake`: another listener is already listening. |
+| 1 | It failed, and says why. |
+| 2 | The command line made no sense. With `--wake`: wake the agent. A command line that makes no sense with `--wake` gives 1. |
+| 3 | `listen --for` ran out of time with no mail. |
+
 ## Settings
 
 | Setting | Flag | What it is |
