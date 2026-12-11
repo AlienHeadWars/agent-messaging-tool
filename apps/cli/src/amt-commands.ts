@@ -22,8 +22,10 @@ function need(value: string | undefined, missing: string): string {
 
 function openStore(request: Request, context: AmtContext): MessageStore {
   const store = need(request.options["store"] ?? context.env["AMT_STORE"], "Say which store: set AMT_STORE or pass --store.");
-  // One copy per store on this machine, named by a hash so any URL makes a safe folder name.
-  const folder = createHash("sha256").update(store).digest("hex").slice(0, 16);
+  // One copy per store and agent on this machine, so agents never wait on each other's git
+  // locks. Named by a hash, so any URL and any name make a safe folder name.
+  const agent = request.options["as"] ?? context.env["AMT_AS"] ?? "";
+  const folder = createHash("sha256").update(`${store}\n${agent}`).digest("hex").slice(0, 16);
   return createGitStore({ git: makeGit(join(context.copies, folder), "git"), store });
 }
 
