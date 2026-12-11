@@ -61,10 +61,10 @@ ESLint enforces these. Changing a limit, or anything else in this file, needs th
 * **Real git where it matters.** The store's tests run against a git repository made in a temporary folder on the test machine. No test needs a network, a GitHub account or a real person's repository.
 * **Most tests are at the bottom.** In order, from the most tests to the fewest:
   * **Core:** unit tests of plain functions, with no git.
-  * **The store:** on real git, through the contract suite and the store's own tests. There is no fake store.
-  * **The commands:** one end-to-end test for each README step, and one through the built `amt`.
+  * **The store:** on real git, through the contract suite and the store's own tests, including git's failures: a rejected push, a failed fetch, a missing branch and a lock held by another process. Each fails loudly and leaves the store as it was. There is no fake store.
+  * **The commands:** one end-to-end test for each README step and each roadmap "done when" line that CI can reach, one through the built `amt`, and one for each MCP tool through a real client.
   * **Real use:** by hand, once per roadmap slice, recorded in `ROADMAP.md`.
-* **Concurrency is tested by what must always hold:** in CI, a short run of commands at once in which nothing is lost and every failure is loud; a longer soak by hand.
+* **Concurrency is tested by what must always hold:** in CI, a short run of commands at once in which nothing is lost and every failure is loud; a longer soak by hand, once per roadmap slice, its result recorded in `ROADMAP.md`.
 * **No test waits on the clock.** A flaky test is a race to find and fix, never something to re-run.
 * **Don't test what can't happen.** Code for a case our own types or code rule out isn't written, so there's nothing to test. Input from outside (files in the store, git's output, other agents' messages, arguments and the environment) is checked and tested.
 * **Made-up names only.** Tests, examples and docs use invented agents, such as `ada`, `bob` and `cleo`, and invented paths. Never a real project's agents, paths or rule IDs.
