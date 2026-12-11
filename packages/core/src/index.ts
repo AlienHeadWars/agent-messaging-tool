@@ -10,6 +10,7 @@ export { formatMessage } from "./format-message.js";
 export { messageDay } from "./message-id.js";
 export { parseAddressBook } from "./parse-address-book.js";
 export { parseMessage } from "./parse-message.js";
+export { printable } from "./printable.js";
 export { readMessage } from "./read-message.js";
 export { readMessages } from "./read-messages.js";
 export { sendMessage } from "./send-message.js";

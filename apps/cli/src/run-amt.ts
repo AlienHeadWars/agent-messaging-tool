@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { printable } from "@agent-messaging-tool/core";
 import { commands, type Request } from "./amt-commands.js";
 import type { AmtContext } from "./amt-context.js";
 
@@ -30,10 +31,20 @@ interface CommandLine {
 /**
  * Runs one `amt` command line.
  * @param args The arguments after `amt`.
- * @param context The terminal, the clock and where the store copies live.
- * @returns The exit code: 0 when it worked, 1 when it couldn't, 2 when the command line made no sense.
+ * @param terminal The terminal, the clock and where the store copies live.
+ * @returns The exit code: 0 when it worked, 1 when it couldn't, 2 when the command line made no sense, 3 when `listen` ran out of time.
  */
-export async function runAmt(args: readonly string[], context: AmtContext): Promise<number> {
+export async function runAmt(args: readonly string[], terminal: AmtContext): Promise<number> {
+  // Much of what amt prints was written by another agent or by hand, so all of it goes out printable.
+  const context: AmtContext = {
+    ...terminal,
+    write: (text: string): void => {
+      terminal.write(printable(text));
+    },
+    writeError: (text: string): void => {
+      terminal.writeError(printable(text));
+    },
+  };
   let commandLine: CommandLine;
   try {
     commandLine = readCommandLine(args);

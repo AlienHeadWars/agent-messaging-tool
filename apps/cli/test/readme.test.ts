@@ -179,6 +179,18 @@ describe("the README's walkthrough", () => {
     });
   });
 
+  it("prints another agent's text with its control characters escaped, so a message can't take over the terminal", async () => {
+    const store = await storeWithAgents();
+    const ada = await makeShell({ AMT_STORE: store, AMT_AS: "ada" });
+    const bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" });
+    expect((await ada.amt(["send", "--to", "bob", "--subject", "Hi\u001b[2J"], "Line one\r\n\u001b]0;owned\u0007\n")).exitCode).toBe(0);
+
+    expect((await bob.amt(["inbox"])).out).toBe("20261210T093000Z-ada-hi-2j  from ada  Hi\\u001b[2J\n");
+    expect((await bob.amt(["read", "20261210T093000Z-ada-hi-2j"])).out).toBe(
+      "---\nid: 20261210T093000Z-ada-hi-2j\nfrom: ada\nto: [bob]\nsubject: Hi\\u001b[2J\n---\nLine one\n\\u001b]0;owned\\u0007\n",
+    );
+  });
+
   it("says what's missing when there's no store or no name", async () => {
     const shell = await makeShell({});
 
