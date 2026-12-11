@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Agent } from "../../src/parse-address-book.js";
+import type { Message } from "../../src/message.js";
 import type { MessageStore } from "../../src/message-store.js";
 import { addAgent } from "../../src/add-agent.js";
 import { readMessage } from "../../src/read-message.js";
 import { readMessages } from "../../src/read-messages.js";
 import { unreadMessages } from "../../src/unread-messages.js";
 import { sendMessage } from "../../src/send-message.js";
+import { waitForMail } from "../../src/wait-for-mail.js";
 import { makeFakeClock } from "../support/fake-clock.js";
 
 /** The office the tests use: made-up agents only. */
@@ -249,6 +251,70 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       await expect(unreadMessages(reader, "bbo")).rejects.toThrow("bbo isn't in the address book, so has no inbox.");
       await expect(readMessage(reader, "bbo", sent.id)).rejects.toThrow("bbo isn't in the address book, so has no inbox.");
       expect((await unreadMessages(await store.session(), "bob")).messages).toEqual([sent]);
+    });
+
+    it("rings at once for mail that's already unread, listing it as the inbox does", async () => {
+      const store = await makeStore(office);
+      const sent = await sendMessage({ store: await store.session(), clock: makeFakeClock(morning) }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+      const waits: number[] = [];
+
+      const clock = makeFakeClock(morning);
+      const wait = (milliseconds: number): Promise<void> => {
+        waits.push(milliseconds);
+        return Promise.resolve();
+      };
+
+      const rung = await waitForMail({ store: await store.session(), clock, wait }, "bob");
+
+      expect(rung).toEqual({ messages: [sent], passedOver: [] });
+      expect(waits).toEqual([]);
+    });
+
+    it("checks again every 30 seconds until mail lands, so mail sent between a ring and the restart still rings", async () => {
+      const store = await makeStore(office);
+      const bob = await store.session();
+      expect((await unreadMessages(bob, "bob")).messages).toEqual([]);
+      const waits: number[] = [];
+      let sent: Message | undefined;
+
+      const clock = makeFakeClock(morning);
+      const rung = await waitForMail({ store: bob, clock, wait: async (milliseconds) => {
+        waits.push(milliseconds);
+        if (waits.length === 2) {
+          sent = await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+        }
+      } }, "bob");
+
+      expect(waits).toEqual([30_000, 30_000]);
+      expect(rung?.messages).toEqual([sent]);
+    });
+
+    it("refuses to listen for a name that isn't in the address book", async () => {
+      const store = await makeStore(office);
+      const bob = await store.session();
+      expect((await unreadMessages(bob, "bob")).messages).toEqual([]);
+
+      await expect(waitForMail({ store: bob, clock: makeFakeClock(morning), wait: () => Promise.resolve() }, "bbo")).rejects.toThrow(
+        "bbo isn't in the address book, so has no inbox.",
+      );
+    });
+
+    it("stops between checks when its time is up, without ringing, so it's never stopped in the middle of one", async () => {
+      const store = await makeStore(office);
+      const bob = await store.session();
+      expect((await unreadMessages(bob, "bob")).messages).toEqual([]);
+      const clock = makeFakeClock(morning);
+      const waits: number[] = [];
+      const wait = (milliseconds: number): Promise<void> => {
+        waits.push(milliseconds);
+        clock.set(new Date(clock.now().getTime() + milliseconds));
+        return Promise.resolve();
+      };
+
+      const rung = await waitForMail({ store: bob, clock, wait }, "bob", new Date(morning.getTime() + 45_000));
+
+      expect(rung).toBeUndefined();
+      expect(waits).toEqual([30_000, 15_000]);
     });
 
     it("refuses a reader's name that isn't an agent name, before it touches the store", async () => {
