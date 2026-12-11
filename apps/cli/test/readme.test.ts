@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { makeFakeClock } from "../../../packages/core/test/support/fake-clock.js";
+import { makeFakeClock, type FakeClock } from "../../../packages/core/test/support/fake-clock.js";
 import { makeGit } from "../../../packages/git-store/src/make-git.js";
 import { writeFileOnBranch } from "../../../packages/git-store/test/support/stores.js";
 import { makeTempFolder } from "../../../packages/git-store/test/support/temp-folder.js";
@@ -23,8 +23,15 @@ interface Shell {
   amt(args: readonly string[], input?: string): Promise<Run>;
 }
 
-async function makeShell(env: Record<string, string>): Promise<Shell> {
+/** Stands in for waiting: it can move the shell's clock on, and send mail meanwhile. */
+type Wait = (milliseconds: number, clock: FakeClock) => Promise<void>;
+
+// A wait no test asked for fails loudly, so a command that waits by mistake can't pass.
+const noWait: Wait = () => Promise.reject(new Error("This test didn't expect amt to wait."));
+
+async function makeShell(env: Record<string, string>, wait: Wait = noWait): Promise<Shell> {
   const copies = await makeTempFolder();
+  const clock = makeFakeClock(new Date("2026-12-10T09:30:00Z"));
   return {
     copies,
     amt: async (args: readonly string[], input = ""): Promise<Run> => {
@@ -39,7 +46,8 @@ async function makeShell(env: Record<string, string>): Promise<Shell> {
         writeError: (text: string): void => {
           err += text;
         },
-        clock: makeFakeClock(new Date("2026-12-10T09:30:00Z")),
+        clock,
+        wait: (milliseconds: number): Promise<void> => wait(milliseconds, clock),
         copies,
       };
       const exitCode = await runAmt(args, context);
@@ -99,6 +107,56 @@ describe("the README's walkthrough", () => {
       err: "",
     });
     expect(await bob.amt(["inbox"])).toEqual({ exitCode: 0, out: "No unread messages.\n", err: "" });
+  });
+
+  it("waits as bob until mail lands, then lists it and stops, ready to be started again (step 6)", async () => {
+    const store = await storeWithAgents();
+    const ada = await makeShell({ AMT_STORE: store, AMT_AS: "ada" });
+    const waits: number[] = [];
+    const bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" }, async (milliseconds) => {
+      waits.push(milliseconds);
+      await ada.amt(["send", "--to", "bob", "--subject", "Build is green"], "All checks pass.\n");
+    });
+
+    expect(await bob.amt(["listen"])).toEqual({ exitCode: 0, out: "20261210T093000Z-ada-build-is-green  from ada  Build is green\n", err: "" });
+    expect(waits).toEqual([30_000]);
+    expect(await bob.amt(["listen"])).toEqual({ exitCode: 0, out: "20261210T093000Z-ada-build-is-green  from ada  Build is green\n", err: "" });
+    expect(waits).toEqual([30_000]);
+  });
+
+  it("stops after --for minutes with no mail, saying so, with exit code 3", async () => {
+    const waits: number[] = [];
+    const bob = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "bob" }, (milliseconds, clock) => {
+      waits.push(milliseconds);
+      clock.set(new Date(clock.now().getTime() + milliseconds));
+      return Promise.resolve();
+    });
+
+    expect(await bob.amt(["listen", "--for", "1"])).toEqual({ exitCode: 3, out: "No mail yet.\n", err: "" });
+    expect(waits).toEqual([30_000, 30_000]);
+  });
+
+  it("refuses a --for that isn't a whole number of minutes", async () => {
+    const bob = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "bob" });
+
+    for (const minutes of ["0", "1.5", "soon"]) {
+      expect(await bob.amt(["listen", "--for", minutes])).toEqual({ exitCode: 1, out: "", err: "Say how long to listen in whole minutes: --for <minutes>.\n" });
+    }
+  });
+
+  it("doesn't ring for a file it can only pass over, and names it when mail does ring", async () => {
+    const store = await storeWithAgents();
+    await writeFileOnBranch(makeGit(store, "git"), "day/2026-12-10/bob/cleo", "notes.md", "Not a message.\n");
+    const ada = await makeShell({ AMT_STORE: store, AMT_AS: "ada" });
+    const bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" }, async () => {
+      await ada.amt(["send", "--to", "bob", "--subject", "Hi"], "");
+    });
+
+    expect(await bob.amt(["listen"])).toEqual({
+      exitCode: 0,
+      out: "20261210T093000Z-ada-hi  from ada  Hi\nPassed over day/2026-12-10/bob/cleo/notes.md: This is not a message: no header.\n",
+      err: "",
+    });
   });
 
   it("sends to several agents with a comma-separated --to, spaces allowed", async () => {

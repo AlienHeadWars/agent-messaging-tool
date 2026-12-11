@@ -11,6 +11,8 @@ const USAGE = `Usage:
   amt send --to <names> --subject <text>   Send standard input as a message. Separate names with commas.
   amt inbox                                List your unread messages.
   amt read <id>                            Print a message and mark it read.
+  amt listen [--for <minutes>]             Wait for unread mail, list it, and stop. With --for,
+                                           stop after that long with exit code 3 if none came.
 
 Settings: AMT_STORE or --store, the store's git URL or path. AMT_AS or --as, your name.
 `;
@@ -20,6 +22,7 @@ const OPTIONS = {
   as: { type: "string" },
   to: { type: "string" },
   subject: { type: "string" },
+  for: { type: "string" },
   help: { type: "boolean" },
 } as const;
 
@@ -73,8 +76,7 @@ async function runCommand(request: Request, context: AmtContext): Promise<number
     return 2;
   }
   try {
-    await command(request, context);
-    return 0;
+    return (await command(request, context)) ?? 0;
   } catch (error) {
     context.writeError(`${(error as Error).message}\n`);
     return 1;

@@ -11,6 +11,17 @@ import { readMessages } from "./read-messages.js";
  */
 export async function unreadMessages(store: MessageStore, receiver: string): Promise<Inbox> {
   await checkReader(store, receiver);
+  return listUnread(store, receiver);
+}
+
+/**
+ * Lists a receiver's unread messages without checking the receiver, for a caller that
+ * already has.
+ * @param store The store.
+ * @param receiver An agent that has passed `checkReader`.
+ * @returns The unread messages, oldest first, and any file the store passed over.
+ */
+export async function listUnread(store: MessageStore, receiver: string): Promise<Inbox> {
   const inbox = await readMessages(store, receiver);
   const seen = new Set(await store.seen(receiver));
   return { ...inbox, messages: inbox.messages.filter((message) => !seen.has(message.id)) };

@@ -61,6 +61,16 @@ amt inbox
 
 `inbox` lists unread messages. `read` prints one and marks it read, in every session, so the second `inbox` says there are none.
 
+**6. Wait for mail as `bob`:**
+
+```bash
+amt listen --for 10
+```
+
+`listen` checks the store every 30 seconds. When `bob` has unread mail, it lists it, as `inbox` does, and stops. Read the mail, then start `listen` again. Mail that lands in between is still unread, so it rings at once.
+
+With `--for`, it stops after that many minutes if no mail came, saying "No mail yet." with exit code 3. It stops between checks, never in the middle of one, so use `--for` rather than killing it.
+
 ## Settings
 
 | Setting | Flag | What it is |
