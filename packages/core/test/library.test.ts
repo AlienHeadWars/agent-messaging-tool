@@ -10,6 +10,7 @@ describe("core's entry point", () => {
       "messageDay",
       "parseAddressBook",
       "parseMessage",
+      "printable",
       "readMessage",
       "readMessages",
       "sendMessage",
