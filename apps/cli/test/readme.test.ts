@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readdir } from "node:fs/promises";
+import { readdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -134,6 +134,68 @@ describe("the README's walkthrough", () => {
 
     expect(await bob.amt(["listen", "--for", "1"])).toEqual({ exitCode: 3, out: "No mail yet.\n", err: "" });
     expect(waits).toEqual([30_000, 30_000]);
+  });
+
+  it("wakes an idle agent once for each lot of new mail, naming who sent it, with exit code 2 (Hooks)", async () => {
+    const store = await storeWithAgents();
+    const ada = await makeShell({ AMT_STORE: store, AMT_AS: "ada" });
+    await ada.amt(["send", "--to", "bob", "--subject", "Hi"], "");
+    const bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" }, (milliseconds, clock) => {
+      clock.set(new Date(clock.now().getTime() + milliseconds));
+      return Promise.resolve();
+    });
+
+    const woken = { exitCode: 2, out: "", err: 'amt: new mail for bob from ada. Run "amt inbox --as bob" to list it.\n' };
+    expect(await bob.amt(["listen", "--wake", "--for", "1"])).toEqual(woken);
+    expect(await bob.amt(["listen", "--wake", "--for", "1"])).toEqual({ exitCode: 2, out: "", err: "amt: still listening for bob; no new mail.\n" });
+    await ada.amt(["send", "--to", "bob", "--subject", "Again"], "");
+    expect(await bob.amt(["listen", "--wake", "--for", "1"])).toEqual(woken);
+  });
+
+  it("stands aside silently while another listener for the same agent on the same machine is listening (Hooks)", async () => {
+    const store = await storeWithAgents();
+    let second: unknown;
+    const shell: { bob?: Awaited<ReturnType<typeof makeShell>> } = {};
+    shell.bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" }, async (milliseconds, clock) => {
+      second ??= await shell.bob?.amt(["listen", "--wake", "--for", "1"]);
+      clock.set(new Date(clock.now().getTime() + milliseconds));
+    });
+
+    expect(await shell.bob.amt(["listen", "--wake", "--for", "1"])).toMatchObject({ exitCode: 2 });
+    expect(second).toEqual({ exitCode: 0, out: "", err: "" });
+  });
+
+  it("fails without waking anyone when the store goes out of reach for three checks in a row (Hooks)", async () => {
+    const store = await storeWithAgents();
+    const waits: number[] = [];
+    const bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" }, async (milliseconds) => {
+      waits.push(milliseconds);
+      if (waits.length === 1) {
+        await rename(store, `${store}.gone`);
+      }
+    });
+
+    expect(await bob.amt(["listen", "--wake", "--for", "50"])).toMatchObject({ exitCode: 1, out: "" });
+    expect(waits).toEqual([30_000, 30_000, 30_000]);
+  });
+
+  it("fails at once, without waking anyone, when the store can't be reached as it starts, so a mistyped store is quick to find (Hooks)", async () => {
+    const bob = await makeShell({ AMT_STORE: join(await makeTempFolder(), "no-such-store.git"), AMT_AS: "bob" });
+
+    expect(await bob.amt(["listen", "--wake", "--for", "50"])).toMatchObject({ exitCode: 1, out: "" });
+  });
+
+  it("needs --for with --wake, so a hook's listener always ends", async () => {
+    const bob = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "bob" });
+
+    expect(await bob.amt(["listen", "--wake"])).toEqual({ exitCode: 1, out: "", err: "Say how long to listen with --wake: --for <minutes>.\n" });
+  });
+
+  it("refuses a command line it can't read with exit code 1 under --wake, so a broken hook can't wake the agent again and again", async () => {
+    const bob = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "bob" });
+
+    expect(await bob.amt(["listen", "--wake", "--fro", "50"])).toMatchObject({ exitCode: 1, out: "" });
+    expect(await bob.amt(["lisen", "--wake", "--for", "50"])).toMatchObject({ exitCode: 1, out: "" });
   });
 
   it("refuses a --for that isn't a whole number of minutes", async () => {
