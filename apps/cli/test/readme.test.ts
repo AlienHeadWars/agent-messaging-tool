@@ -200,7 +200,7 @@ describe("the README's walkthrough", () => {
 
   it("gives a hook in its Hooks section that wakes for mail, and that Claude Code won't stop before the listener's time is up (Hooks)", async () => {
     const readme = await readFile(new URL("../../../README.md", import.meta.url), "utf8");
-    const snippet = /## Wake an Idle Claude Code Agent[\s\S]*?```json\n([\s\S]*?)```/.exec(readme)?.[1];
+    const snippet = /## Wake an Idle Claude Code Agent[\s\S]*?```json\r?\n([\s\S]*?)```/.exec(readme)?.[1];
     const settings = JSON.parse(snippet ?? "") as { env: Record<string, string>; hooks: { Stop: [{ hooks: [{ command: string; async: boolean; asyncRewake: boolean; timeout: number }] }] } };
     const hook = settings.hooks.Stop[0].hooks[0];
     const [command, ...args] = hook.command.split(" ");
