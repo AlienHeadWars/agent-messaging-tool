@@ -1,4 +1,4 @@
-import { checkAgentName } from "./check-agent-name.js";
+import { checkAgentName, isAgentName } from "./check-agent-name.js";
 import type { PassedOver } from "./inbox.js";
 
 /** One agent in the address book. */
@@ -31,7 +31,7 @@ export function parseAddressBook(text: string): AddressBook {
     try {
       agents.push(readAgent(entry));
     } catch (error) {
-      passedOver.push({ where: `entry ${index + 1}`, reason: (error as Error).message });
+      passedOver.push({ where: whereIs(entry, index), reason: (error as Error).message });
     }
   }
   return { agents, passedOver };
@@ -65,6 +65,13 @@ function readAgent(entry: unknown): Agent {
   }
   checkAgentName(name);
   return { name, role };
+}
+
+// An entry broken for some other reason is named, so an agent told they aren't in the book
+// can find their own entry. A bad name isn't repeated here: the reason already quotes it.
+function whereIs(entry: unknown, index: number): string {
+  const { name } = fieldsOf(entry);
+  return typeof name === "string" && isAgentName(name) ? `entry ${index + 1} (${name})` : `entry ${index + 1}`;
 }
 
 function fieldsOf(entry: unknown): Record<string, unknown> {

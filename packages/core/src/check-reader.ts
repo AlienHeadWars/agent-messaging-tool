@@ -10,8 +10,9 @@ import type { MessageStore } from "./message-store.js";
  */
 export async function checkReader(store: MessageStore, reader: string): Promise<void> {
   checkAgentName(reader);
-  const { agents } = await store.addressBook();
+  const { agents, passedOver } = await store.addressBook();
   if (!agents.some((agent) => agent.name === reader)) {
-    throw new Error(`${reader} isn't in the address book, so has no inbox.`);
+    const skipped = passedOver.map((entry) => ` It passed over ${entry.where}: ${entry.reason}`);
+    throw new Error(`${reader} isn't in the address book, so has no inbox.${skipped.join("")}`);
   }
 }
