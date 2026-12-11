@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type { Agent } from "@agent-messaging-tool/core";
 import type { Copy } from "../../src/copy.js";
 import type { Git, GitResult } from "../../src/git.js";
@@ -64,4 +65,45 @@ export function beforeEachPush(git: Git, times: number, beforePush: () => Promis
       return git.run(args, input);
     },
   };
+}
+
+/**
+ * Wraps a `Git` so that, for its first `times` runs of one git command, a lock file is held
+ * while the command runs, as another session's git would hold it, and taken away after.
+ */
+export function holdLockDuring(git: Git, command: string, lockFile: string, times: number): Git {
+  let remaining = times;
+  return {
+    run: async (args: readonly string[], input?: string): Promise<GitResult> => {
+      if (args[0] !== command || remaining === 0) {
+        return git.run(args, input);
+      }
+      remaining -= 1;
+      await mkdir(dirname(lockFile), { recursive: true });
+      await writeFile(lockFile, "");
+      try {
+        return await git.run(args, input);
+      } finally {
+        await rm(lockFile);
+      }
+    },
+  };
+}
+
+/** Installs a hook in a store that, the first time a push reaches it, moves or makes the branch being pushed, as a push from another session that got there first would. */
+export async function beatTheFirstPush(store: string): Promise<void> {
+  const hook = join(store, "hooks", "update");
+  await writeFile(
+    hook,
+    [
+      "#!/bin/sh",
+      "[ -f beaten ] && exit 0",
+      "touch beaten",
+      'tree=$(git hash-object -t tree -w --stdin </dev/null)',
+      'commit=$(git -c user.name=test -c user.email=test@example.invalid commit-tree --no-gpg-sign "$tree" -m "got there first")',
+      'git update-ref "$1" "$commit"',
+      "",
+    ].join("\n"),
+  );
+  await chmod(hook, 0o755);
 }

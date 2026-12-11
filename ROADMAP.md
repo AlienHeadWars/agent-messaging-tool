@@ -16,6 +16,7 @@ The plugin (MCP server, skill and hook) over an npm command, with the store in a
    * a check that the sender is who they say they are;
    * expiry of old day branches, which also prunes `seen/`;
    * the same order for messages sent in the same second on every machine, by a plain sort;
+   * more than three sessions of one agent writing at the same moment: today the fourth fails loudly, with nothing sent or marked read;
    * a name written into the address book twice by hand is read once, and a broken entry left behind after its name is added again is easy to find.
 
 **Proof:** each slice is used for real, by hand, before it's called done, and the line below records it. It names no project, agent or machine.
