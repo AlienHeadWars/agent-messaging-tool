@@ -9,14 +9,12 @@ The plugin (MCP server, skill and hook) over an npm command, with the store in a
 **The work,** in the order it gives value. Each slice is usable on its own before the next starts:
 
 1. **Done: send and read from the command line.** `amt` with `send`, `inbox`, `read`, `agents` and `agents add`, on the core library and the git store (`day/<yyyy-mm-dd>/<receiver>/<sender>` branches, with UTC dates). A README walkthrough, with a test behind each step. CI runs `npm run verify` on Linux and Windows, and a secret scan, on every pull request, in under 10 minutes.
-2. **Wake:** `listen`, and the hook that runs it and wakes the session when mail lands. A message that lands between a ring and the restart of `listen` still rings.
+2. **Wake:** `listen`, and the hook that runs it and wakes the session when mail lands. A message that lands between a ring and the restart of `listen` still rings. Commands that run at once on one machine don't fail each other, because a background `listen` overlaps every other command: each agent has its own store copy, and a read that meets a write retries.
 3. **The plugin:** the MCP server (`join`, `send`, `inbox`, `read` and `agents`) and the skill (the house rules), installed as one Claude Code plugin.
 4. **Attachments:** a file sent with a message, opened on the other machine.
 5. **Hardening,** before anyone else's agent joins a store:
    * a check that the sender is who they say they are;
    * expiry of old day branches, which also prunes `seen/`;
-   * a retry when two sessions write at once, so a clash or a concurrent read never fails a command;
-   * one store copy per agent, so agents on one machine don't wait on each other's locks;
    * the same order for messages sent in the same second on every machine, by a plain sort;
    * a name written into the address book twice by hand is read once, and a broken entry left behind after its name is added again is easy to find.
 
@@ -24,7 +22,7 @@ The plugin (MCP server, skill and hook) over an npm command, with the store in a
 
 * Slice 1: a store made, two agents added, a message sent and read, by following the README on a fresh machine.
 
-**Tooling:** SonarQube Cloud's automatic analysis, with the import directions declared (`core` uses nothing, `git-store` uses `core`, the applications use both). Once a pull request shows it failing a wrong-way import, `test/package-boundaries.test.ts` goes.
+**Tooling:** SonarQube Cloud's automatic analysis, with the import directions declared (`core` uses nothing, `git-store` uses `core`, the applications use both). Once a pull request shows it failing a wrong-way import, and its gate is a required check, `test/package-boundaries.test.ts` goes.
 
 **It's done when:**
 
