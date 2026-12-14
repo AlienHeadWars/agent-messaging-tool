@@ -101,7 +101,7 @@ A Claude Code hook can run `listen` after each of the agent's turns, and wake th
 
 With `--wake`, `listen` wakes the agent once for each lot of new mail, naming who sent it, and the agent runs `amt inbox`. Mail the agent leaves unread doesn't wake it again; new mail does. When the 55 minutes are up, it wakes the agent to say it's still listening, and the hook starts again after that turn. So an idle agent takes a short turn about once an hour, from the same usage as any other.
 
-* **One listener per agent on a machine wakes it.** A second one, started while the first listens, stops at once and says nothing. A listener that was stopped, as when its session closed, doesn't hold up the next.
+* **One listener per agent on a machine wakes it.** A second one, started while the first listens, waits. If the first stops, as when its session closes, the second takes over within two minutes.
 * **Give the store as an HTTPS URL.** Over HTTPS, a fetch that stalls gives up after 30 seconds; over SSH, it can hang until Claude Code stops the hook.
 * **A store it can't reach stops it without waking the agent:** at the start, or for three checks in a row. An idle agent then hears nothing more until someone types; it sees the error then, and the hook starts again after that turn.
 * **If `amt` says git can't lock a file,** a git process was stopped part-way and left its lock behind. Delete that agent's copy (see Settings) and run the command again.
@@ -110,7 +110,7 @@ With `--wake`, `listen` wakes the agent once for each lot of new mail, naming wh
 
 | Code | Meaning |
 | :--- | :--- |
-| 0 | It worked. With `--wake`: another listener is already listening. |
+| 0 | It worked. |
 | 1 | It failed, and says why. |
 | 2 | The command line made no sense. With `--wake`: wake the agent. A command line that makes no sense with `--wake` gives 1. |
 | 3 | `listen --for` ran out of time with no mail. |

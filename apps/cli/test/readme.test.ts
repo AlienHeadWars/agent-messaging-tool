@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readdir, readFile, rename } from "node:fs/promises";
+import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -152,17 +152,47 @@ describe("the README's walkthrough", () => {
     expect(await bob.amt(["listen", "--wake", "--for", "1"])).toEqual(woken);
   });
 
-  it("stands aside silently while another listener for the same agent on the same machine is listening (Hooks)", async () => {
+  it("waits while another listener for the same agent on the same machine listens, so only one wakes for new mail (Hooks)", async () => {
     const store = await storeWithAgents();
-    let second: unknown;
-    const shell: { bob?: Awaited<ReturnType<typeof makeShell>> } = {};
+    const ada = await makeShell({ AMT_STORE: store, AMT_AS: "ada" });
+    let waits = 0;
+    let second: Run | undefined;
+    const shell: { bob?: Shell } = {};
     shell.bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" }, async (milliseconds, clock) => {
-      second ??= await shell.bob?.amt(["listen", "--wake", "--for", "1"]);
+      waits += 1;
+      if (waits === 1) {
+        second = await shell.bob?.amt(["listen", "--wake", "--for", "1"]);
+      } else if (waits === 2) {
+        await ada.amt(["send", "--to", "bob", "--subject", "Hi"], "");
+      }
       clock.set(new Date(clock.now().getTime() + milliseconds));
     });
 
-    expect(await shell.bob.amt(["listen", "--wake", "--for", "1"])).toMatchObject({ exitCode: 2 });
-    expect(second).toEqual({ exitCode: 0, out: "", err: "" });
+    const first = await shell.bob.amt(["listen", "--wake", "--for", "1"]);
+
+    expect(second).toEqual({ exitCode: 2, out: "", err: "amt: still listening for bob; no new mail.\n" });
+    expect(first).toEqual({ exitCode: 2, out: "", err: 'amt: new mail for bob from ada. Run "amt inbox --as bob" to list it.\n' });
+  });
+
+  it("takes over within two minutes from a listener that stopped without letting its claim go, as when its session closed (Hooks)", async () => {
+    const store = await storeWithAgents();
+    const ada = await makeShell({ AMT_STORE: store, AMT_AS: "ada" });
+    const waits: number[] = [];
+    const bob = await makeShell({ AMT_STORE: store, AMT_AS: "bob" }, (milliseconds, clock) => {
+      waits.push(milliseconds);
+      clock.set(new Date(clock.now().getTime() + milliseconds));
+      return Promise.resolve();
+    });
+    await ada.amt(["send", "--to", "bob", "--subject", "Hi"], "");
+    expect(await bob.amt(["listen", "--wake", "--for", "1"])).toMatchObject({ exitCode: 2 });
+    const record = (await readdir(bob.copies)).find((name) => name.endsWith(".rung"));
+    expect(record).toBeDefined();
+    // As a listener that was killed leaves it: renewed at its last check, for 90 seconds.
+    await writeFile(join(bob.copies, (record ?? "").replace(/\.rung$/, ".listening")), new Date("2026-12-10T09:31:30Z").toISOString());
+    await ada.amt(["send", "--to", "bob", "--subject", "Again"], "");
+
+    expect(await bob.amt(["listen", "--wake", "--for", "55"])).toEqual({ exitCode: 2, out: "", err: 'amt: new mail for bob from ada. Run "amt inbox --as bob" to list it.\n' });
+    expect(waits).toEqual([30_000, 30_000, 30_000]);
   });
 
   it("fails without waking anyone when the store goes out of reach for three checks in a row (Hooks)", async () => {

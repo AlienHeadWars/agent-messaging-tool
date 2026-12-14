@@ -12,8 +12,8 @@ export interface ListenContext {
   readonly wait: Wait;
 }
 
-// A git store can't tell anyone it has changed, so a listener asks it again this often.
-const CHECK_EVERY_MS = 30_000;
+/** How often a listener asks the store again: a git store can't tell anyone it has changed. */
+export const CHECK_EVERY_MS = 30_000;
 
 // A listener runs for hours, over networks that drop for a moment; it gives up only when
 // this many checks in a row have failed.
