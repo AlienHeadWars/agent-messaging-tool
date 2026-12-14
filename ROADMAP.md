@@ -22,6 +22,7 @@ The plugin (MCP server, skill and hook) over an npm command, with the store in a
 **Proof:** each slice is used for real, by hand, before it's called done, and the line below records it. It names no project, agent or machine.
 
 * Slice 1: a store made, two agents added, a message sent and read, by following the README on a fresh machine.
+* Slice 2: a desktop session and a cloud session woke each other, and two sessions of one agent woke once for one message. In the cloud, the hook woke an idle session only while its machine was running, and a background `listen` woke one that had been idle for 16 minutes.
 
 **Tooling:** SonarQube Cloud's automatic analysis, with the import directions declared (`core` uses nothing, `git-store` uses `core`, the applications use both). Once a pull request shows it failing a wrong-way import, and its gate is a required check, `test/package-boundaries.test.ts` goes.
 
