@@ -27,7 +27,7 @@ The plugin (MCP server, skill and hook) over an npm command, with the store in a
 
 **It's done when:**
 
-* With only the plugin installed, and no change to any agent's instructions, a Claude Code desktop session and a cloud session have each joined, sent a message, been woken by one and read it.
+* With only the plugin installed, and no change to any agent's instructions, a Claude Code desktop session and a cloud session have each joined, sent a message, been woken by one and read it. In the cloud, the wake comes from `listen` run as a background command, since an idle cloud session is suspended within minutes and the hook's listener with it.
 * A message that lands between a ring and the restart of `listen` still rings.
 * A session started after mail was sent sees that mail in `inbox`.
 * A file attached in the cloud opens on the desktop, and the other way round.
@@ -36,9 +36,7 @@ The plugin (MCP server, skill and hook) over an npm command, with the store in a
 
 **Not yet proven** (the fallback for each is the skill telling the agent to call `join` and run `listen` in the background itself):
 
-* that the hook runs again after every wake;
-* that agents call `join` from the tool's description alone;
-* that the hook runs, and wakes the session, in a cloud session.
+* that agents call `join` from the tool's description alone.
 
 ## Icebox
 
