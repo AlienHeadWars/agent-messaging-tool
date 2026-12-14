@@ -22,12 +22,24 @@ const LEASE_MS = CHECK_EVERY_MS + 60_000;
  * @returns Who sent the new mail, or that there was none before its time was up.
  */
 export async function wakeOnMail(context: ListenContext, state: ListenerState, reader: string, until: Date): Promise<Wake> {
-  if (!(await claimWhenFree(context, state, until))) {
-    return { kind: "quiet" };
+  for (;;) {
+    if (!(await claimWhenFree(context, state, until))) {
+      return { kind: "quiet" };
+    }
+    const wake = await listenWhileHeld(context, state, reader, until);
+    if (wake !== undefined) {
+      return wake;
+    }
   }
+}
+
+// Undefined when another listener took the claim over, as one does from a listener that
+// stalled past its lease, as when its machine slept: that one wakes the agent instead.
+async function listenWhileHeld(context: ListenContext, state: ListenerState, reader: string, until: Date): Promise<Wake | undefined> {
   try {
     const renewing: ListenContext = {
       ...context,
+      // A renewal that finds the claim lost is left alone here: the listener finds out before it wakes anyone.
       wait: async (milliseconds: number): Promise<void> => {
         await state.renew(lease(context.clock));
         await context.wait(milliseconds);
@@ -37,6 +49,9 @@ export async function wakeOnMail(context: ListenContext, state: ListenerState, r
     const inbox = await waitForMail(renewing, reader, until, rung);
     if (inbox === undefined) {
       return { kind: "quiet" };
+    }
+    if (!(await state.renew(lease(context.clock)))) {
+      return undefined;
     }
     await state.setRung(inbox.messages.map((message) => message.id));
     return { kind: "mail", senders: newSenders(inbox, rung) };

@@ -44,11 +44,36 @@ describe("a listener's state, kept in files beside the agent's copy of the store
     expect(await holder.claim(new Date(morning.getTime() + 90_000))).toBe(true);
 
     clock.set(new Date(morning.getTime() + 60_000));
-    await holder.renew(new Date(morning.getTime() + 150_000));
+    expect(await holder.renew(new Date(morning.getTime() + 150_000))).toBe(true);
     clock.set(new Date(morning.getTime() + 120_000));
 
     expect(await makeFileListenerState(prefix, clock).claim(later)).toBe(false);
     expect(await readFile(`${prefix}.listening`, "utf8")).toBe(new Date(morning.getTime() + 150_000).toISOString());
+  });
+
+  it("won't renew a claim another listener has taken over, so a listener that stalled past its lease can't take it back", async () => {
+    const prefix = join(await makeTempFolder(), "copy");
+    const clock = makeFakeClock(morning);
+    const stalled = makeFileListenerState(prefix, clock);
+    expect(await stalled.claim(new Date(morning.getTime() + 90_000))).toBe(true);
+    clock.set(new Date(morning.getTime() + 120_000));
+    expect(await makeFileListenerState(prefix, clock).claim(new Date(morning.getTime() + 210_000))).toBe(true);
+
+    expect(await stalled.renew(new Date(morning.getTime() + 210_001))).toBe(false);
+    expect(await readFile(`${prefix}.listening`, "utf8")).toBe(new Date(morning.getTime() + 210_000).toISOString());
+  });
+
+  it("lets go only of its own claim, so a stalled listener can't free one another listener has taken over", async () => {
+    const prefix = join(await makeTempFolder(), "copy");
+    const clock = makeFakeClock(morning);
+    const stalled = makeFileListenerState(prefix, clock);
+    expect(await stalled.claim(new Date(morning.getTime() + 90_000))).toBe(true);
+    clock.set(new Date(morning.getTime() + 120_000));
+    expect(await makeFileListenerState(prefix, clock).claim(later)).toBe(true);
+
+    await stalled.release();
+
+    expect(await makeFileListenerState(prefix, clock).claim(later)).toBe(false);
   });
 
   it("fails loudly when its claim can't be written or replaced", async () => {
