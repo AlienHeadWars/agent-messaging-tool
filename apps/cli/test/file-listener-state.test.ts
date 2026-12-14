@@ -1,5 +1,3 @@
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,14 +7,6 @@ import { makeFileListenerState } from "../src/file-listener-state.js";
 
 const morning = new Date("2026-12-10T09:30:00Z");
 const later = new Date("2026-12-10T10:30:00Z");
-
-/** The ID of a process that has run and exited, as a listener's would be once it was killed. */
-async function stoppedProcess(): Promise<number> {
-  const child = spawn(process.execPath, ["-e", ""]);
-  await once(child, "exit");
-  expect(child.pid).toBeGreaterThan(0);
-  return child.pid ?? 0;
-}
 
 describe("a listener's state, kept in files beside the agent's copy of the store", () => {
   it("gives the claim to one listener at a time, and to the next once the first lets it go", async () => {
@@ -37,26 +27,28 @@ describe("a listener's state, kept in files beside the agent's copy of the store
     expect(await makeFileListenerState(prefix, clock).claim(morning)).toBe(true);
 
     expect(await makeFileListenerState(prefix, clock).claim(later)).toBe(true);
-    expect(await readFile(`${prefix}.listening`, "utf8")).toBe(`${later.toISOString()}\n${process.pid}`);
+    expect(await readFile(`${prefix}.listening`, "utf8")).toBe(later.toISOString());
   });
 
-  it("takes over a claim whose listener has stopped before its time was up, so a killed listener doesn't leave the agent deaf", async () => {
+  it("takes over a claim it can't read a time from", async () => {
+    const prefix = join(await makeTempFolder(), "copy");
+    await writeFile(`${prefix}.listening`, "not a time");
+
+    expect(await makeFileListenerState(prefix, makeFakeClock(morning)).claim(later)).toBe(true);
+  });
+
+  it("keeps a claim its listener renews past the time it first claimed it for", async () => {
     const prefix = join(await makeTempFolder(), "copy");
     const clock = makeFakeClock(morning);
-    await writeFile(`${prefix}.listening`, `${later.toISOString()}\n${await stoppedProcess()}`);
+    const holder = makeFileListenerState(prefix, clock);
+    expect(await holder.claim(new Date(morning.getTime() + 90_000))).toBe(true);
 
-    expect(await makeFileListenerState(prefix, clock).claim(later)).toBe(true);
-  });
+    clock.set(new Date(morning.getTime() + 60_000));
+    await holder.renew(new Date(morning.getTime() + 150_000));
+    clock.set(new Date(morning.getTime() + 120_000));
 
-  it("takes over a claim it can't read a time and a listener's process from, and never signals a group of processes", async () => {
-    const prefix = join(await makeTempFolder(), "copy");
-    const state = makeFileListenerState(prefix, makeFakeClock(morning));
-
-    for (const claim of ["not a time", later.toISOString(), `${later.toISOString()}\n0`, `${later.toISOString()}\n-1`, `${later.toISOString()}\nbob`]) {
-      await writeFile(`${prefix}.listening`, claim);
-      expect(await state.claim(later)).toBe(true);
-      await state.release();
-    }
+    expect(await makeFileListenerState(prefix, clock).claim(later)).toBe(false);
+    expect(await readFile(`${prefix}.listening`, "utf8")).toBe(new Date(morning.getTime() + 150_000).toISOString());
   });
 
   it("fails loudly when its claim can't be written or replaced", async () => {

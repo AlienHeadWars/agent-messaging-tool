@@ -100,16 +100,13 @@ const listen: Command = async (request, context) => {
 };
 
 // Written for a Claude Code hook: it wakes the agent only for mail it hasn't woken it for,
-// and says nothing when another listener for the agent is already listening.
+// and waits while another listener for the agent is listening.
 async function wake(request: Request, context: AmtContext): Promise<number> {
   const minutes = need(request.options["for"], "Say how long to listen with --wake: --for <minutes>.");
   const until = new Date(context.clock.now().getTime() + readMinutes(minutes) * 60_000);
   const reader = whoAmI(request, context);
   const state = makeFileListenerState(copyOf(request, context), context.clock);
   const woke = await wakeOnMail({ store: openStore(request, context), clock: context.clock, wait: context.wait }, state, reader, until);
-  if (woke.kind === "busy") {
-    return 0;
-  }
   context.writeError(
     woke.kind === "mail"
       ? `amt: new mail for ${reader} from ${woke.senders.join(", ")}. Run "amt inbox --as ${reader}" to list it.\n`

@@ -8,6 +8,8 @@ export interface ListenerState {
    * @returns Whether this listener now holds the claim.
    */
   claim(expires: Date): Promise<boolean>;
+  /** Extends the claim this listener holds until `expires`. */
+  renew(expires: Date): Promise<void>;
   /** Gives up the claim. */
   release(): Promise<void>;
   /** @returns The IDs of the unread mail it last woke the agent for. */

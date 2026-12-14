@@ -418,35 +418,57 @@ export function describeMessageStoreContract(storeName: string, makeStore: MakeC
       expect(await wakeOnMail(context, state, "bob", morning)).toEqual({ kind: "mail", senders: ["cleo"] });
     });
 
-    it("stands aside without touching the store while another listener for the agent holds the claim", async () => {
+    it("waits while another listener for the agent holds the claim, without touching the store, and is quiet if its time runs out first", async () => {
       const store = await makeStore(office);
       const clock = makeFakeClock(morning);
       await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
       const waits: number[] = [];
       const state = makeFakeListenerState(clock);
-      expect(await state.claim(new Date(morning.getTime() + 60_000))).toBe(true);
+      expect(await state.claim(new Date(morning.getTime() + 600_000))).toBe(true);
 
-      const woke = await wakeOnMail({ store: failingFirst(await store.session(), 99), clock, wait: recordWaits(clock, waits) }, state, "bob", morning);
+      const woke = await wakeOnMail({ store: failingFirst(await store.session(), 99), clock, wait: recordWaits(clock, waits) }, state, "bob", new Date(morning.getTime() + 60_000));
 
-      expect(woke).toEqual({ kind: "busy" });
-      expect(await state.claim(new Date(morning.getTime() + 60_000))).toBe(false);
+      expect(woke).toEqual({ kind: "quiet" });
+      expect(waits).toEqual([30_000, 30_000]);
+      expect(await state.claim(new Date(morning.getTime() + 600_000))).toBe(false);
       expect(await state.rung()).toEqual([]);
     });
 
-    it("claims the listener only until two minutes after its time is up, so one that dies doesn't block the next for long", async () => {
+    it("takes over once another listener's claim lapses, so a listener that died doesn't leave the agent deaf", async () => {
       const store = await makeStore(office);
       const clock = makeFakeClock(morning);
-      const claims: Date[] = [];
+      await sendMessage({ store: await store.session(), clock }, { from: "ada", to: ["bob"], subject: "Hi", body: "" });
+      const waits: number[] = [];
       const state = makeFakeListenerState(clock);
-      const watched: ListenerState = { ...state, claim: (expires: Date): Promise<boolean> => {
-        claims.push(expires);
-        return state.claim(expires);
-      } };
+      expect(await state.claim(new Date(morning.getTime() + 45_000))).toBe(true);
+
+      const woke = await wakeOnMail({ store: await store.session(), clock, wait: recordWaits(clock, waits) }, state, "bob", new Date(morning.getTime() + 600_000));
+
+      expect(woke).toEqual({ kind: "mail", senders: ["ada"] });
+      expect(waits).toEqual([30_000, 30_000]);
+    });
+
+    it("renews its claim before every wait, for the wait and a minute more, so a listener that dies frees it within 90 seconds", async () => {
+      const store = await makeStore(office);
+      const clock = makeFakeClock(morning);
+      const leases: string[] = [];
+      const state = makeFakeListenerState(clock);
+      const watched: ListenerState = {
+        ...state,
+        claim: (expires: Date): Promise<boolean> => {
+          leases.push(`claim ${expires.toISOString()}`);
+          return state.claim(expires);
+        },
+        renew: (expires: Date): Promise<void> => {
+          leases.push(`renew ${expires.toISOString()}`);
+          return state.renew(expires);
+        },
+      };
 
       const woke = await wakeOnMail({ store: await store.session(), clock, wait: recordWaits(clock, []) }, watched, "bob", new Date(morning.getTime() + 60_000));
 
       expect(woke).toEqual({ kind: "quiet" });
-      expect(claims).toEqual([new Date(morning.getTime() + 180_000)]);
+      expect(leases).toEqual(["claim 2026-12-10T09:31:30.000Z", "renew 2026-12-10T09:31:30.000Z", "renew 2026-12-10T09:32:00.000Z"]);
     });
 
     it("lets its claim go when it's done, even when the store can't be reached", async () => {

@@ -1,30 +1,40 @@
+import type { Clock } from "./clock.js";
 import type { Inbox } from "./inbox.js";
 import type { ListenerState } from "./listener-state.js";
-import { waitForMail, type ListenContext } from "./wait-for-mail.js";
+import { CHECK_EVERY_MS, waitForMail, type ListenContext } from "./wait-for-mail.js";
 
-/** What a waking listener found: new mail and who sent it, no new mail, or another listener already listening. */
-export type Wake = { readonly kind: "mail"; readonly senders: readonly string[] } | { readonly kind: "quiet" } | { readonly kind: "busy" };
+/** What a waking listener found: new mail and who sent it, or none before its time was up. */
+export type Wake = { readonly kind: "mail"; readonly senders: readonly string[] } | { readonly kind: "quiet" };
 
-// The claim outlives the listener's time by this much, so a listener that dies blocks the
-// next only briefly, while one that's finishing its last check is never overtaken.
-const CLAIM_GRACE_MS = 120_000;
+// A listener renews its claim before every wait, for that wait and a minute for the check
+// after it. One that dies stops renewing, so its claim lapses within 90 seconds, whatever
+// became of its process, and a waiting listener takes over.
+const LEASE_MS = CHECK_EVERY_MS + 60_000;
 
 /**
  * Waits for mail the agent hasn't been woken for, so a hook can wake an idle agent once
- * for each lot of new mail, however long it leaves the mail unread.
+ * for each lot of new mail, however long it leaves the mail unread. While another listener
+ * for the agent holds the claim, it waits, and takes over if that one stops.
  * @param context The store, the clock and the wait.
  * @param state The claim and the record of mail already woken for, on this machine.
  * @param reader The agent's name.
  * @param until When to stop waiting.
- * @returns Who sent the new mail, or that there was none, or that another listener holds the claim.
+ * @returns Who sent the new mail, or that there was none before its time was up.
  */
 export async function wakeOnMail(context: ListenContext, state: ListenerState, reader: string, until: Date): Promise<Wake> {
-  if (!(await state.claim(new Date(until.getTime() + CLAIM_GRACE_MS)))) {
-    return { kind: "busy" };
+  if (!(await claimWhenFree(context, state, until))) {
+    return { kind: "quiet" };
   }
   try {
+    const renewing: ListenContext = {
+      ...context,
+      wait: async (milliseconds: number): Promise<void> => {
+        await state.renew(lease(context.clock));
+        await context.wait(milliseconds);
+      },
+    };
     const rung = new Set(await state.rung());
-    const inbox = await waitForMail(context, reader, until, rung);
+    const inbox = await waitForMail(renewing, reader, until, rung);
     if (inbox === undefined) {
       return { kind: "quiet" };
     }
@@ -33,6 +43,24 @@ export async function wakeOnMail(context: ListenContext, state: ListenerState, r
   } finally {
     await state.release();
   }
+}
+
+// Asks only the claim, never the store, so a waiting listener costs nothing but a file read.
+async function claimWhenFree(context: ListenContext, state: ListenerState, until: Date): Promise<boolean> {
+  for (;;) {
+    if (await state.claim(lease(context.clock))) {
+      return true;
+    }
+    const left = until.getTime() - context.clock.now().getTime();
+    if (left <= 0) {
+      return false;
+    }
+    await context.wait(Math.min(CHECK_EVERY_MS, left));
+  }
+}
+
+function lease(clock: Clock): Date {
+  return new Date(clock.now().getTime() + LEASE_MS);
 }
 
 function newSenders(inbox: Inbox, rung: ReadonlySet<string>): string[] {

@@ -13,6 +13,10 @@ export function makeFakeListenerState(clock: Clock): ListenerState {
       expires = until;
       return Promise.resolve(true);
     },
+    renew: (until: Date): Promise<void> => {
+      expires = until;
+      return Promise.resolve();
+    },
     release: (): Promise<void> => {
       expires = undefined;
       return Promise.resolve();

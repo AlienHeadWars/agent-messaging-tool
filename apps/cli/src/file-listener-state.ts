@@ -3,8 +3,7 @@ import type { Clock, ListenerState } from "@agent-messaging-tool/core";
 
 /**
  * Keeps a listener's state in two files beside the agent's copy of the store: the claim,
- * holding when it lapses and the listener's process, and the IDs of the mail it has woken
- * the agent for.
+ * holding when it lapses, and the IDs of the mail it has woken the agent for.
  * @param prefix The copy's folder; the files are named after it.
  * @param clock Says whether a claim has lapsed.
  * @returns The state, shared by every listener given the same prefix.
@@ -25,6 +24,7 @@ export function makeFileListenerState(prefix: string, clock: Clock): ListenerSta
       await rm(claimFile, { force: true });
       return create(claimFile, expires);
     },
+    renew: (expires: Date): Promise<void> => writeFile(claimFile, expires.toISOString()),
     release: (): Promise<void> => rm(claimFile, { force: true }),
     rung: async (): Promise<string[]> => (await readOrEmpty(rungFile)).split("\n").filter((id) => id !== ""),
     setRung: (ids: readonly string[]): Promise<void> => writeFile(rungFile, ids.join("\n")),
@@ -34,7 +34,7 @@ export function makeFileListenerState(prefix: string, clock: Clock): ListenerSta
 // Created only if it isn't there, so of two listeners starting at once, one gets the claim.
 async function create(claimFile: string, expires: Date): Promise<boolean> {
   try {
-    await writeFile(claimFile, `${expires.toISOString()}\n${process.pid}`, { flag: "wx" });
+    await writeFile(claimFile, expires.toISOString(), { flag: "wx" });
     return true;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {
@@ -44,22 +44,9 @@ async function create(claimFile: string, expires: Date): Promise<boolean> {
   }
 }
 
-// A claim that can't be read is treated as lapsed: whatever left it is gone. So is one whose
-// listener has stopped, since a listener that's killed never lets its claim go.
+// A claim that can't be read, or holds no time, is treated as lapsed: whatever left it is gone.
 async function held(claimFile: string, clock: Clock): Promise<boolean> {
-  const [expires = "", listener = ""] = (await readOrEmpty(claimFile)).split("\n");
-  return Date.parse(expires) > clock.now().getTime() && /^[1-9]\d*$/.test(listener) && running(Number(listener));
-}
-
-// Signal 0 only asks whether the process is there. Any error means our listener has gone:
-// EPERM means the process ID now belongs to another user, whose process can't be our listener.
-function running(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
+  return Date.parse(await readOrEmpty(claimFile)) > clock.now().getTime();
 }
 
 async function readOrEmpty(file: string): Promise<string> {
