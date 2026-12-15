@@ -1,7 +1,5 @@
-import { createHash } from "node:crypto";
-import { join } from "node:path";
-import { addAgent, formatMessage, readMessage, sendMessage, unreadMessages, waitForMail, wakeOnMail, type Inbox, type MessageStore } from "@agent-messaging-tool/core";
-import { createGitStore, makeGit } from "@agent-messaging-tool/git-store";
+import { addAgent, formatAddressBook, formatInbox, formatMessage, readMessage, sendMessage, unreadMessages, waitForMail, wakeOnMail, type MessageStore } from "@agent-messaging-tool/core";
+import { agentCopy, createGitStore, makeGit } from "@agent-messaging-tool/git-store";
 import type { AmtContext } from "./amt-context.js";
 import { makeFileListenerState } from "./file-listener-state.js";
 
@@ -36,11 +34,8 @@ function storeOf(request: Request, context: AmtContext): string {
   return need(request.options["store"] ?? context.env["AMT_STORE"], "Say which store: set AMT_STORE or pass --store.");
 }
 
-// One copy per store and agent on this machine, so agents never wait on each other's git
-// locks. Named by a hash, so any URL and any name make a safe folder name.
 function copyOf(request: Request, context: AmtContext): string {
-  const agent = request.options["as"] ?? context.env["AMT_AS"] ?? "";
-  return join(context.copies, createHash("sha256").update(`${storeOf(request, context)}\n${agent}`).digest("hex").slice(0, 16));
+  return agentCopy(context.copies, storeOf(request, context), request.options["as"] ?? context.env["AMT_AS"] ?? "");
 }
 
 function whoAmI(request: Request, context: AmtContext): string {
@@ -56,13 +51,7 @@ const agents: Command = async (request, context) => {
     context.write(`Added ${name}.\n`);
     return;
   }
-  const book = await store.addressBook();
-  for (const agent of book.agents) {
-    context.write(`${agent.name}: ${agent.role}\n`);
-  }
-  for (const skipped of book.passedOver) {
-    context.write(`Passed over ${skipped.where}: ${skipped.reason}\n`);
-  }
+  context.write(formatAddressBook(await store.addressBook()));
 };
 
 const send: Command = async (request, context) => {
@@ -80,7 +69,7 @@ const send: Command = async (request, context) => {
 };
 
 const inbox: Command = async (request, context) => {
-  context.write(inboxLines(await unreadMessages(openStore(request, context), whoAmI(request, context))));
+  context.write(formatInbox(await unreadMessages(openStore(request, context), whoAmI(request, context))));
   return undefined;
 };
 
@@ -95,7 +84,7 @@ const listen: Command = async (request, context) => {
     context.write("No mail yet.\n");
     return NO_MAIL;
   }
-  context.write(inboxLines(mail));
+  context.write(formatInbox(mail));
   return undefined;
 };
 
@@ -120,17 +109,6 @@ function readMinutes(minutes: string): number {
     throw new Error("Say how long to listen in whole minutes: --for <minutes>.");
   }
   return Number(minutes);
-}
-
-function inboxLines({ messages, passedOver }: Inbox): string {
-  const lines = messages.map((message) => `${message.id}  from ${message.from}  ${message.subject}`);
-  if (lines.length === 0) {
-    lines.push("No unread messages.");
-  }
-  for (const skipped of passedOver) {
-    lines.push(`Passed over ${skipped.where}: ${skipped.reason}`);
-  }
-  return `${lines.join("\n")}\n`;
 }
 
 const read: Command = async (request, context) => {
