@@ -1,6 +1,7 @@
 import { parseAddressBook, type AddressBook, type Agent, type Inbox, type Message, type MessageStore } from "@agent-messaging-tool/core";
 import type { Copy } from "./copy.js";
 import { addAgentToStore } from "./add-agent-to-store.js";
+import { checkStoreUrl } from "./check-store-url.js";
 import { deliverMessage } from "./deliver-message.js";
 import { readAddressBookText } from "./read-address-book.js";
 import { markSeen, readSeen } from "./read-state.js";
@@ -13,6 +14,7 @@ import { updateCopy } from "./update-copy.js";
  * @returns The store.
  */
 export function createGitStore(copy: Copy): MessageStore {
+  checkStoreUrl(copy.store);
   return {
     deliver: (message: Message): Promise<void> => deliverMessage(copy, message),
     messagesFor: (receiver: string): Promise<Inbox> => readStoreMessages(copy, receiver),

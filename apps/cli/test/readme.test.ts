@@ -246,6 +246,16 @@ describe("the README's walkthrough", () => {
     expect(await bob.amt(args)).toMatchObject({ exitCode: 2, err: expect.stringContaining("new mail for bob from ada") as unknown });
   });
 
+  it("refuses a store whose URL holds a credential, as the plugin's install section says (Use It from Claude Code)", async () => {
+    const ada = await makeShell({ AMT_STORE: "https://ada-token@git.example.invalid/team/store.git", AMT_AS: "ada" });
+
+    expect(await ada.amt(["inbox"])).toEqual({
+      exitCode: 1,
+      out: "",
+      err: "The store's URL holds a credential. Keep the store's credentials in git's credential helper, not in its URL.\n",
+    });
+  });
+
   it("refuses a --for that isn't a whole number of minutes", async () => {
     const bob = await makeShell({ AMT_STORE: await storeWithAgents(), AMT_AS: "bob" });
 

@@ -94,6 +94,14 @@ describe("the amt MCP server", () => {
     expect(await call("read", { id: "20261215T093000Z-ada-hi" })).toEqual(joinFirst);
   });
 
+  it("refuses to join through a store URL that carries a credential, which its answer would show", async () => {
+    const call = await connect({ AMT_STORE: "https://ada-token@git.example.invalid/team/store.git" });
+
+    const joined = await call("join", { name: "ada" });
+
+    expect(joined).toEqual({ text: "The store's URL holds a credential. Keep the store's credentials in git's credential helper, not in its URL.", isError: true });
+  });
+
   it("sends a message from the agent the session joined as, which the receiver finds in their inbox and reads once", async () => {
     const store = await makeStore(team);
     const ada = await connect({ AMT_STORE: store });
