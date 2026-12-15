@@ -696,7 +696,8 @@ function openStore(request, context) {
   return createGitStore({ git: makeGit(copyOf(request, context), "git"), store: storeOf(request, context) });
 }
 function storeOf(request, context) {
-  return need(request.options["store"] ?? context.env["AMT_STORE"], "Say which store: set AMT_STORE or pass --store.");
+  const store = request.options["store"] ?? context.env["AMT_STORE"];
+  return need(store === "" ? void 0 : store, "Say which store: set AMT_STORE or pass --store.");
 }
 function copyOf(request, context) {
   return agentCopy(context.copies, storeOf(request, context), request.options["as"] ?? context.env["AMT_AS"] ?? "");

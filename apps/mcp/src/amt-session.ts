@@ -27,7 +27,7 @@ export function makeAmtSession(context: Pick<McpContext, "env" | "copies">): Amt
   let joined: string | undefined;
   const storeName = (): string => {
     const store = context.env["AMT_STORE"];
-    if (store === undefined) {
+    if (store === undefined || store === "") {
       throw new Error("Say which store: set AMT_STORE in the env of your Claude Code settings, such as ~/.claude/settings.json, then start a new session.");
     }
     return store;
