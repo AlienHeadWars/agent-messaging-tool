@@ -31,7 +31,9 @@ function openStore(request: Request, context: AmtContext): MessageStore {
 }
 
 function storeOf(request: Request, context: AmtContext): string {
-  return need(request.options["store"] ?? context.env["AMT_STORE"], "Say which store: set AMT_STORE or pass --store.");
+  // A setting left empty, as a settings file can leave it, is no store.
+  const store = request.options["store"] ?? context.env["AMT_STORE"];
+  return need(store === "" ? undefined : store, "Say which store: set AMT_STORE or pass --store.");
 }
 
 function copyOf(request: Request, context: AmtContext): string {

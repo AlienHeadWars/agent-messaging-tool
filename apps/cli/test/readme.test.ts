@@ -373,6 +373,7 @@ describe("the README's walkthrough", () => {
     const shell = await makeShell({});
 
     expect(await shell.amt(["agents"])).toEqual({ exitCode: 1, out: "", err: "Say which store: set AMT_STORE or pass --store.\n" });
+    expect(await (await makeShell({ AMT_STORE: "" })).amt(["agents"])).toEqual({ exitCode: 1, out: "", err: "Say which store: set AMT_STORE or pass --store.\n" });
     expect(await shell.amt(["inbox", "--store", await makeStore()])).toEqual({
       exitCode: 1,
       out: "",

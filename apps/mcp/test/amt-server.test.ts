@@ -136,9 +136,10 @@ describe("the amt MCP server", () => {
     expect(missing).toEqual({ text: "No message x\\u202ey for bob.", isError: true });
   });
 
-  it("says which store is missing when none is set", async () => {
+  it("says which store is missing when none is set, or it's set empty", async () => {
     const call = await connect({});
 
     expect(await call("agents")).toEqual({ text: STORE_MISSING, isError: true });
+    expect(await (await connect({ AMT_STORE: "" }))("agents")).toEqual({ text: STORE_MISSING, isError: true });
   });
 });
