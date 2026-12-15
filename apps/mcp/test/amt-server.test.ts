@@ -15,6 +15,7 @@ const team = [
 ];
 
 const AMT = "/plugins/amt/dist/amt.js";
+const STORE_MISSING = "Say which store: set AMT_STORE in the env of your Claude Code settings, such as ~/.claude/settings.json, then start a new session.";
 
 interface Answer {
   readonly text: string;
@@ -138,6 +139,6 @@ describe("the amt MCP server", () => {
   it("says which store is missing when none is set", async () => {
     const call = await connect({});
 
-    expect(await call("agents")).toEqual({ text: "Say which store: set AMT_STORE.", isError: true });
+    expect(await call("agents")).toEqual({ text: STORE_MISSING, isError: true });
   });
 });
