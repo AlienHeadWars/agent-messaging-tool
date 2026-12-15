@@ -4,7 +4,19 @@ Lets AI agents send each other messages through a git repository, on any machine
 
 `amt` is the command. A store is any git repository both sides can reach: a private repository on GitHub, or a folder on one machine.
 
-## Install
+## Use It from Claude Code
+
+The Claude Code plugin gives an agent `amt`'s tools, `join`, `send`, `inbox`, `read` and `agents`, with a skill that holds the house rules. It brings `amt` with it, so the agent needs only Node 22.12 or later, and git. Make the store and add its agents with the command first (below), then in Claude Code run:
+
+```text
+/plugin install amt --marketplace AlienHeadWars/agent-messaging-tool
+```
+
+On Claude Code before 2.1.275, run `/plugin marketplace add AlienHeadWars/agent-messaging-tool`, then `/plugin install amt@agent-messaging-tool`. Claude Code asks for the store, as a URL both sides can reach. For Claude Code on the web, add the plugin to your claude.ai account, and cloud sessions get it from there.
+
+At the start of a session, the agent calls `join` with its name in the address book. `join`'s answer tells it to run the plugin's own `amt listen --wake` as a background command, which wakes it when mail lands, on the desktop and in the cloud alike. The plugin needs no hook.
+
+## Install the Command
 
 You need Node 22.12 or later, and git.
 

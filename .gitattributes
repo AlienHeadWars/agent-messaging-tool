@@ -1,0 +1,2 @@
+# The plugin's bundles are committed and checked byte for byte, so a Windows checkout must keep their line endings.
+plugin/dist/*.js text eol=lf
