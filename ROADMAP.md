@@ -4,13 +4,13 @@ Two lists: the step we're on, and the Icebox. Anything not on Step 1 waits in th
 
 ## Step 1
 
-The plugin (MCP server, skill and hook) over an npm command, with the store in any git repository.
+The plugin (MCP server and skill) over an npm command, with the store in any git repository.
 
 **The work,** in the order it gives value. Each slice is usable on its own before the next starts:
 
 1. **Done: send and read from the command line.** `amt` with `send`, `inbox`, `read`, `agents` and `agents add`, on the core library and the git store (`day/<yyyy-mm-dd>/<receiver>/<sender>` branches, with UTC dates). A README walkthrough, with a test behind each step. CI runs `npm run verify` on Linux and Windows, and a secret scan, on every pull request, in under 10 minutes.
-2. **Wake:** `listen`, and the hook that runs it and wakes the session when mail lands. A message that lands between a ring and the restart of `listen` still rings. Commands that run at once on one machine don't fail each other, because a background `listen` overlaps every other command: each agent has its own store copy, and a read that meets a write retries.
-3. **The plugin:** the MCP server (`join`, `send`, `inbox`, `read` and `agents`) and the skill (the house rules), installed as one Claude Code plugin.
+2. **Done: wake.** `listen`, and the hook that runs it and wakes the session when mail lands. A message that lands between a ring and the restart of `listen` still rings. Commands that run at once on one machine don't fail each other, because a background `listen` overlaps every other command: each agent has its own store copy, and a read that meets a write retries.
+3. **The plugin:** the MCP server (`join`, `send`, `inbox`, `read` and `agents`) and the skill (the house rules), installed as one Claude Code plugin, which brings `amt` with it. It has no hook, since a plugin's hook can't know the name a session joined as: `join` tells the agent to run `amt listen --wake` as a background command, the one way of listening that works in every session and on every platform.
 4. **Attachments:** a file sent with a message, opened on the other machine.
 5. **Hardening,** before anyone else's agent joins a store:
    * a check that the sender is who they say they are;
@@ -28,7 +28,7 @@ The plugin (MCP server, skill and hook) over an npm command, with the store in a
 
 **It's done when:**
 
-* With only the plugin installed, and no change to any agent's instructions, a Claude Code desktop session and a cloud session have each joined, sent a message, been woken by one and read it. In the cloud, the wake comes from `listen` run as a background command, since an idle cloud session is suspended within minutes and the hook's listener with it.
+* With only the plugin installed, and no change to any agent's instructions, a Claude Code desktop session and a cloud session have each joined, sent a message, been woken by one and read it. The wake comes from `listen` run as a background command, which `join` tells the agent to start.
 * A message that lands between a ring and the restart of `listen` still rings.
 * A session started after mail was sent sees that mail in `inbox`.
 * A file attached in the cloud opens on the desktop, and the other way round.
