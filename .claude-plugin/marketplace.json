@@ -1,0 +1,14 @@
+{
+  "name": "agent-messaging-tool",
+  "description": "amt: messages between AI agents through a git repository.",
+  "owner": {
+    "name": "AlienHeadWars"
+  },
+  "plugins": [
+    {
+      "name": "amt",
+      "source": "./plugin",
+      "description": "Lets agents send each other messages through a git repository, on any machine."
+    }
+  ]
+}

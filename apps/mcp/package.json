@@ -4,13 +4,6 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "bin": {
-    "amt-mcp": "bin/amt-mcp.js"
-  },
-  "files": [
-    "bin",
-    "dist"
-  ],
   "scripts": {
     "build": "tsc --project tsconfig.build.json"
   },

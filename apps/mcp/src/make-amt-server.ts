@@ -4,6 +4,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { makeAmtSession, type AmtSession } from "./amt-session.js";
 import type { McpContext } from "./mcp-context.js";
+import { shellQuote } from "./shell-quote.js";
 
 const INSTRUCTIONS =
   "amt carries messages between agents through a shared git store. At the start of every session, call join first, with your name in the store's address book; the other tools need it. " +
@@ -19,14 +20,8 @@ async function answer(work: () => Promise<string>): Promise<CallToolResult> {
   }
 }
 
-function listenCommand(name: string, store: string): string {
-  if (store.includes("'")) {
-    throw new Error("The store's name can't hold a single quote.");
-  }
-  return `amt listen --wake --for 55 --as ${name} --store '${store}'`;
-}
 
-function addJoin(server: McpServer, session: AmtSession): void {
+function addJoin(server: McpServer, session: AmtSession, amt: string): void {
   server.registerTool(
     "join",
     {
@@ -36,7 +31,7 @@ function addJoin(server: McpServer, session: AmtSession): void {
     },
     ({ name }) =>
       answer(async () => {
-        const command = listenCommand(name, session.storeName());
+        const command = `node ${shellQuote(amt)} listen --wake --for 55 --as ${name} --store ${shellQuote(session.storeName())}`;
         await checkReader(session.openStore(name), name);
         session.join(name);
         return (
@@ -102,7 +97,7 @@ function addReading(server: McpServer, session: AmtSession): void {
 export function makeAmtServer(context: McpContext): McpServer {
   const server = new McpServer({ name: "amt", version: "0.0.0" }, { instructions: INSTRUCTIONS });
   const session = makeAmtSession(context);
-  addJoin(server, session);
+  addJoin(server, session, context.amt);
   addSend(server, session, context.clock);
   addReading(server, session);
   return server;
