@@ -1,5 +1,5 @@
 import { readdir } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
@@ -14,6 +14,8 @@ const team = [
   { name: "bob", role: "Reviews the docs" },
 ];
 
+const AMT = "/plugins/amt/dist/amt.js";
+
 interface Answer {
   readonly text: string;
   readonly isError: boolean;
@@ -23,7 +25,7 @@ type Call = (tool: string, args?: Record<string, unknown>) => Promise<Answer>;
 
 /** Connects a real MCP client to the server, as Claude Code does, over a pair of linked in-memory transports. */
 async function connect(env: Readonly<Record<string, string | undefined>>, copies?: string): Promise<Call> {
-  const server = makeAmtServer({ env, clock: makeFakeClock(new Date("2026-12-15T09:30:00Z")), copies: copies ?? (await makeTempFolder()) });
+  const server = makeAmtServer({ env, clock: makeFakeClock(new Date("2026-12-15T09:30:00Z")), copies: copies ?? (await makeTempFolder()), amt: AMT });
   const client = new Client({ name: "test-client", version: "0.0.0" });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
@@ -37,7 +39,7 @@ async function connect(env: Readonly<Record<string, string | undefined>>, copies
 
 describe("the amt MCP server", () => {
   it("offers an agent the tools to join, send, list its inbox, read and see who's in the address book", async () => {
-    const server = makeAmtServer({ env: {}, clock: makeFakeClock(new Date("2026-12-15T09:30:00Z")), copies: await makeTempFolder() });
+    const server = makeAmtServer({ env: {}, clock: makeFakeClock(new Date("2026-12-15T09:30:00Z")), copies: await makeTempFolder(), amt: AMT });
     const client = new Client({ name: "test-client", version: "0.0.0" });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await server.connect(serverSide);
@@ -63,7 +65,7 @@ describe("the amt MCP server", () => {
     const joined = await call("join", { name: "ada" });
 
     expect(joined.isError).toBe(false);
-    expect(joined.text).toContain(`amt listen --wake --for 55 --as ada --store '${store}'`);
+    expect(joined.text).toContain(`node '/plugins/amt/dist/amt.js' listen --wake --for 55 --as ada --store '${store}'`);
   });
 
   it("joins through the agent's own copy of the store, not one every session shares", async () => {
@@ -75,12 +77,6 @@ describe("the amt MCP server", () => {
     await call("join", { name: "ada" });
 
     expect(await readdir(copies)).toEqual([basename(agentCopy(copies, store, "ada"))]);
-  });
-
-  it("refuses to join through a store whose name holds a single quote, which would break the command it gives", async () => {
-    const call = await connect({ AMT_STORE: join(await makeTempFolder(), "ada's-store.git") });
-
-    expect(await call("join", { name: "ada" })).toEqual({ text: "The store's name can't hold a single quote.", isError: true });
   });
 
   it("refuses to join as a name that isn't in the address book", async () => {

@@ -8,4 +8,6 @@ export interface McpContext {
   readonly clock: Clock;
   /** The folder that holds each agent's own copy of the store. */
   readonly copies: string;
+  /** The path of amt's own script, which `join` tells the agent to run with node. */
+  readonly amt: string;
 }
