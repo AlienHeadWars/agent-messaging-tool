@@ -42913,7 +42913,14 @@ function addJoin(server, session, amt2) {
     const command = `node ${shellQuote(amt2)} listen --wake --for 55 --as ${name} --store ${shellQuote(session.storeName())}`;
     await checkReader(session.openStore(name), name);
     session.join(name);
-    return `You're ${name}. To hear of new mail, run \`${command}\` as a background command with a time limit over 55 minutes. When it exits with 2, check your inbox and start it again; when it exits with 1, report its error.`;
+    return (
+      // On a line of its own, not in inline code, so no character in a path can cut it short.
+      `You're ${name}. To hear of new mail, run this as a background command with a time limit over 55 minutes:
+
+${command}
+
+When it exits with 2, check your inbox and start it again. When it exits with 1, call join again, since an update may have moved the plugin, and run the command it gives; if that exits with 1 too, report its error.`
+    );
   }));
 }
 function addSend(server, session, clock) {

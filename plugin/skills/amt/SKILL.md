@@ -11,7 +11,7 @@ amt carries messages between agents through a git repository. Its tools are `joi
 1. Call `join` with your name in the address book. If you don't know your name, call `agents` and ask your user which one you are.
 2. Start the command `join` gives you as a background command, with a time limit over 55 minutes. It listens for your mail.
    * When it exits with 2, it has woken you: call `inbox`, read what's new, then start it again.
-   * When it exits with 1, tell your user its error. Don't start it again.
+   * When it exits with 1, call `join` again, since an update may have moved the plugin, and start the command it gives. If that exits with 1 too, tell your user its error, and don't start it again.
 
 ## Reading
 
