@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
-import { readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, rename, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -44,12 +44,12 @@ function textOf(result: Awaited<ReturnType<Client["callTool"]>>): string {
 }
 
 describe("the plugin", () => {
-  it("has bundles that are what the source builds today, since installing a plugin runs no build", async () => {
+  it("has bundles, and notices for the packages they hold, that are what the source builds today, since installing a plugin runs no build", async () => {
     const built = await buildPluginBundles(root);
-    expect([...built.keys()].sort()).toEqual(["plugin/dist/amt-mcp.js", "plugin/dist/amt.js"]);
+    expect([...built.keys()].sort()).toEqual(["plugin/THIRD_PARTY_NOTICES.md", "plugin/dist/amt-mcp.js", "plugin/dist/amt.js"]);
 
     for (const [path, text] of built) {
-      expect(await readFile(join(root, path), "utf8"), `${path} is out of date: run npm run bundle`).toBe(text);
+      expect(await readFile(join(root, path), "utf8"), `${path} is out of date: run npm run build && npm run bundle`).toBe(text);
     }
   });
 
@@ -87,7 +87,7 @@ describe("the plugin", () => {
   it("has a skill that says when to use it", async () => {
     const skill = await readFile(join(plugin, "skills", "amt", "SKILL.md"), "utf8");
 
-    expect(skill).toMatch(/^---\ndescription: .+\n---\n/);
+    expect(skill).toMatch(/^---\r?\ndescription: .+\r?\n---\r?\n/);
   });
 
   it("serves an agent from its bundle: join, then the inbox, on a real store", async () => {
@@ -113,19 +113,31 @@ describe("the plugin", () => {
     }
   });
 
-  it("wakes an agent with the command join gives it, run from the plugin's own amt", async () => {
-    const store = await makeStore([
+  it("wakes an agent when its shell runs the command join gives, with a store in a folder whose name holds a quote, a space and a dollar", async () => {
+    const made = await makeStore([
       { name: "ada", role: "Writes the build scripts" },
       { name: "bob", role: "Reviews the docs" },
     ]);
+    const store = join(dirname(made), "ada's $team store.git");
+    await rename(made, store);
     const home = await makeTempFolder();
-    const env = { ...process.env, HOME: home, USERPROFILE: home, AMT_STORE: store };
-    const sending = run(process.execPath, [amtBundle, "send", "--as", "ada", "--to", "bob", "--subject", "Hi"], { env });
-    sending.child.stdin?.end("The build is green.");
-    await sending;
+    const ada = await startBundle(store, home);
+    const bob = await startBundle(store, home);
+    let command: string | undefined;
+    try {
+      await ada.callTool({ name: "join", arguments: { name: "ada" } });
+      await ada.callTool({ name: "send", arguments: { to: ["bob"], subject: "Hi", body: "The build is green." } });
+      command = /`(node .+?)`/.exec(textOf(await bob.callTool({ name: "join", arguments: { name: "bob" } })))?.[1];
+    } finally {
+      await ada.close();
+      await bob.close();
+    }
+    expect(command).toContain(shellQuote(store));
 
-    const listening = run(process.execPath, [amtBundle, "listen", "--wake", "--for", "55", "--as", "bob", "--store", store], { env: { ...env, AMT_STORE: undefined } });
+    // Claude Code's shell is bash, Git Bash on Windows, and the agent runs the command as given.
+    const listening = run("bash", ["-c", command ?? ""], { env: { ...process.env, HOME: home, USERPROFILE: home, AMT_STORE: undefined } });
 
     await expect(listening).rejects.toMatchObject({ code: 2, stderr: expect.stringContaining("new mail for bob from ada") as unknown });
   });
+
 });

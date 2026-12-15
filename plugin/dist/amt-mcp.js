@@ -42740,6 +42740,14 @@ async function addAgentToStore(copy, agent) {
   }, "Couldn't add the agent: the store moved under it 3 times running. Nothing was changed.");
 }
 
+// packages/git-store/dist/check-store-url.js
+function checkStoreUrl(store) {
+  const url2 = URL.parse(store);
+  if (url2 !== null && /^https?:$/.test(url2.protocol) && `${url2.username}${url2.password}` !== "") {
+    throw new Error("The store's URL holds a credential. Keep the store's credentials in git's credential helper, not in its URL.");
+  }
+}
+
 // packages/git-store/dist/commit-message.js
 async function commitMessage(git, branch, message, text) {
   const tip = await readBranchTip(git, branch);
@@ -42821,6 +42829,7 @@ async function readEntry(git, where, entry, reading) {
 
 // packages/git-store/dist/create-git-store.js
 function createGitStore(copy) {
+  checkStoreUrl(copy.store);
   return {
     deliver: (message) => deliverMessage(copy, message),
     messagesFor: (receiver) => readStoreMessages(copy, receiver),
