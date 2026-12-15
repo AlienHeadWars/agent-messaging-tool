@@ -127,7 +127,7 @@ describe("the plugin", () => {
     try {
       await ada.callTool({ name: "join", arguments: { name: "ada" } });
       await ada.callTool({ name: "send", arguments: { to: ["bob"], subject: "Hi", body: "The build is green." } });
-      command = /`(node .+?)`/.exec(textOf(await bob.callTool({ name: "join", arguments: { name: "bob" } })))?.[1];
+      command = /^(node .+)$/m.exec(textOf(await bob.callTool({ name: "join", arguments: { name: "bob" } })))?.[1];
     } finally {
       await ada.close();
       await bob.close();

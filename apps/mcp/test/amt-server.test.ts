@@ -58,14 +58,14 @@ describe("the amt MCP server", () => {
     expect(await call("agents")).toEqual({ text: "ada: Writes the build scripts\nbob: Reviews the docs\n", isError: false });
   });
 
-  it("joins the session as an agent in the address book and says how to hear of new mail", async () => {
+  it("joins the session as an agent in the address book and gives, on a line of its own, the command that hears of new mail", async () => {
     const store = await makeStore(team);
     const call = await connect({ AMT_STORE: store });
 
     const joined = await call("join", { name: "ada" });
 
     expect(joined.isError).toBe(false);
-    expect(joined.text).toContain(`node '/plugins/amt/dist/amt.js' listen --wake --for 55 --as ada --store '${store}'`);
+    expect(joined.text.split("\n")).toContain(`node '/plugins/amt/dist/amt.js' listen --wake --for 55 --as ada --store '${store}'`);
   });
 
   it("joins through the agent's own copy of the store, not one every session shares", async () => {
