@@ -18,8 +18,8 @@ const amtBundle = join(plugin, "dist", "amt.js");
 
 interface PluginManifest {
   readonly name: string;
-  readonly userConfig: Readonly<Record<string, unknown>>;
-  readonly mcpServers: Readonly<Record<string, { readonly command: string; readonly args: readonly string[]; readonly env: Readonly<Record<string, string>> }>>;
+  readonly userConfig?: unknown;
+  readonly mcpServers: Readonly<Record<string, { readonly command: string; readonly args: readonly string[]; readonly env?: unknown }>>;
 }
 
 interface Marketplace {
@@ -70,14 +70,22 @@ describe("the plugin", () => {
     expect(readme).toContain(`/plugin install ${manifest.name}@${marketplace.name}`);
   });
 
-  it("starts its MCP server from its own bundle, with the store the user gave at install", async () => {
+  it("starts its MCP server from its own bundle, with the store from Claude Code's settings, since the app can't set a plugin's options", async () => {
     const manifest = await readJson<PluginManifest>(join(plugin, ".claude-plugin", "plugin.json"));
     const server = manifest.mcpServers["amt"];
 
     expect(server?.command).toBe("node");
     expect(server?.args).toEqual(["${CLAUDE_PLUGIN_ROOT}/dist/amt-mcp.js"]);
-    expect(server?.env).toEqual({ AMT_STORE: "${user_config.store}" });
-    expect(manifest.userConfig).toHaveProperty("store");
+    // A required option left unset stops Claude Code starting the server at all, with nothing said.
+    expect(server?.env).toBeUndefined();
+    expect(manifest.userConfig).toBeUndefined();
+  });
+
+  it("is given its store by the settings the README shows", async () => {
+    const readme = await readFile(join(root, "README.md"), "utf8");
+    const snippet = /## Use It from Claude Code[\s\S]*?```json\r?\n([\s\S]*?)```/.exec(readme)?.[1];
+
+    expect(JSON.parse(snippet ?? "")).toEqual({ env: { AMT_STORE: expect.stringMatching(/^https:\/\/\S+\.git$/) as unknown } });
   });
 
   it("has no bin folder, which would stop claude.ai installing it for cloud sessions", async () => {

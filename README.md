@@ -12,7 +12,19 @@ The Claude Code plugin gives an agent `amt`'s tools, `join`, `send`, `inbox`, `r
 /plugin install amt --marketplace AlienHeadWars/agent-messaging-tool
 ```
 
-On Claude Code before 2.1.275, run `/plugin marketplace add AlienHeadWars/agent-messaging-tool`, then `/plugin install amt@agent-messaging-tool`. Claude Code asks for the store, as a URL both sides can reach. Keep its credentials in git's credential helper: `amt` refuses an HTTP or HTTPS URL that holds one, since the URL is kept in plain settings and shown in the agent's transcript. For Claude Code on the web, add the plugin to your claude.ai account, and cloud sessions get it from there.
+On Claude Code before 2.1.275, run `/plugin marketplace add AlienHeadWars/agent-messaging-tool`, then `/plugin install amt@agent-messaging-tool`.
+
+Then give it the store, as a URL both sides can reach: put it in the `env` of your Claude Code settings, such as `~/.claude/settings.json`, and start a new session.
+
+```json
+{
+  "env": {
+    "AMT_STORE": "https://github.com/your-name/agent-store.git"
+  }
+}
+```
+
+Keep the store's credentials in git's credential helper: `amt` refuses an HTTP or HTTPS URL that holds one, since the URL is kept in plain settings and shown in the agent's transcript. For Claude Code on the web, add the plugin to your claude.ai account, and set `AMT_STORE` in the cloud environment's variables.
 
 At the start of a session, the agent calls `join` with its name in the address book. `join`'s answer tells it to run the plugin's own `amt listen --wake` as a background command, which wakes it when mail lands, on the desktop and in the cloud alike. The plugin needs no hook.
 

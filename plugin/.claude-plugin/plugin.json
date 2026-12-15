@@ -4,23 +4,12 @@
   "author": {
     "name": "AlienHeadWars"
   },
-  "userConfig": {
-    "store": {
-      "type": "string",
-      "title": "Message store",
-      "description": "The git repository that carries the messages, such as https://github.com/you/your-store.git. It holds the address book and every message, so keep it private. Keep its credentials in git's credential helper, not in the URL.",
-      "required": true
-    }
-  },
   "mcpServers": {
     "amt": {
       "command": "node",
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/dist/amt-mcp.js"
-      ],
-      "env": {
-        "AMT_STORE": "${user_config.store}"
-      }
+      ]
     }
   }
 }

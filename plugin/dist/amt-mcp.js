@@ -42871,7 +42871,7 @@ function makeAmtSession(context) {
   const storeName = () => {
     const store = context.env["AMT_STORE"];
     if (store === void 0) {
-      throw new Error("Say which store: set AMT_STORE.");
+      throw new Error("Say which store: set AMT_STORE in the env of your Claude Code settings, such as ~/.claude/settings.json, then start a new session.");
     }
     return store;
   };
